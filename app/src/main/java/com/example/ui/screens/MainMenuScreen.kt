@@ -110,7 +110,7 @@ fun MainMenuScreen(
                     )
 
                     Text(
-                        text = "Original Edition • 11x11 Grid • Minimax α-β + Cloud Book",
+                        text = "Original Edition • 11x11 Strategy Board Game",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = BentoTextSecondary,
@@ -143,7 +143,7 @@ fun MainMenuScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "COLLECTIVE MINIMAX BOOK",
+                                text = "COLLECTIVE OPENING BOOK",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 0.8.sp,
@@ -168,7 +168,7 @@ fun MainMenuScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Iterative-deepening Minimax α-β AI paired with a global Firebase Firestore opening book. Match trajectories commit to Cloud Firestore to sharpen move ordering across all devices.",
+                        text = "Smart AI paired with a shared Cloud Firestore opening book. Completed matches help refine opening strategy across devices.",
                         fontSize = 10.sp,
                         color = BentoTextPrimary,
                         lineHeight = 14.sp
@@ -395,58 +395,45 @@ fun MainMenuScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        GameMode.entries.chunked(2).forEach { rowModes ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        GameMode.entries.forEach { mode ->
+                            val isSelected = selectedMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 60.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) BentoPrimaryDark else BentoSurfaceVariant)
+                                    .border(1.dp, if (isSelected) BentoPrimaryDark else BentoBorder, RoundedCornerShape(14.dp))
+                                    .clickable { selectedMode = mode }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp)
+                                    .testTag("mode_${mode.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                rowModes.forEach { mode ->
-                                    val isSelected = selectedMode == mode
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 52.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isSelected) BentoPrimaryDark else BentoSurfaceVariant)
-                                            .border(1.dp, if (isSelected) BentoPrimaryDark else BentoBorder, RoundedCornerShape(14.dp))
-                                            .clickable { selectedMode = mode }
-                                            .padding(vertical = 10.dp, horizontal = 6.dp)
-                                            .testTag("mode_${mode.name.lowercase()}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = when (mode) {
-                                                    GameMode.VS_AI -> Icons.Default.SmartToy
-                                                    GameMode.ONLINE -> Icons.Default.Public
-                                                    GameMode.PASS_AND_PLAY -> Icons.Default.People
-                                                    GameMode.AI_VS_AI -> Icons.Default.AutoMode
-                                                },
-                                                contentDescription = null,
-                                                tint = if (isSelected) Color.White else BentoPrimary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = when (mode) {
-                                                    GameMode.VS_AI -> "Play vs Minimax"
-                                                    GameMode.ONLINE -> "Play Online"
-                                                    GameMode.PASS_AND_PLAY -> "Pass & Play"
-                                                    GameMode.AI_VS_AI -> "Self-Play Train"
-                                                },
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isSelected) Color.White else BentoTextPrimary,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (mode) {
+                                            GameMode.VS_AI -> Icons.Default.SmartToy
+                                            GameMode.ONLINE -> Icons.Default.Public
+                                            GameMode.PASS_AND_PLAY -> Icons.Default.People
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isSelected) Color.White else BentoPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = mode.displayName,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) Color.White else BentoTextPrimary,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
                         }
@@ -496,17 +483,7 @@ fun MainMenuScreen(
                         HorizontalDivider(color = BentoBorderLight, thickness = 0.8.dp)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Chess.com-style live multiplayer powered by Cloud Firestore: Quick Match pairing, Friend Room Codes, live clocks, draw offers, rematches & CBE-v2 Elo.",
-                            fontSize = 9.5.sp,
-                            color = BentoTextSecondary,
-                            lineHeight = 13.sp
-                        )
-                    } else if (selectedMode == GameMode.AI_VS_AI) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = BentoBorderLight, thickness = 0.8.dp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Minimax Self-Play Simulation mode plays autonomous α-β games on the 11x11 board and trains the local & cloud opening book cache.",
+                            text = "Live multiplayer powered by Cloud Firestore: Quick Match pairing, Friend Room Codes, live clocks, draw offers, rematches & Elo ratings.",
                             fontSize = 9.5.sp,
                             color = BentoTextSecondary,
                             lineHeight = 13.sp
@@ -794,10 +771,9 @@ fun MainMenuScreen(
                     )
                     Text(
                         text = when (selectedMode) {
-                            GameMode.VS_AI -> "START MATCH VS MINIMAX AI"
+                            GameMode.VS_AI -> "START MATCH VS. AI"
                             GameMode.ONLINE -> "ENTER ONLINE ARENA"
                             GameMode.PASS_AND_PLAY -> "START PASS & PLAY"
-                            GameMode.AI_VS_AI -> "LAUNCH MINIMAX SELF-PLAY"
                         },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black,

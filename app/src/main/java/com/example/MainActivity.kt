@@ -121,9 +121,6 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
                 onSelectDraftType = { type -> viewModel.selectDraftType(type) },
                 onOpenCodexForType = { type -> viewModel.navigateTo(AppScreen.CODEX, type) },
                 onOpenCodex = { viewModel.navigateTo(AppScreen.CODEX) },
-                onToggleSpectatorPause = { viewModel.toggleSpectatorPause() },
-                onStepSpectator = { viewModel.stepSpectatorMove() },
-                onSetSpectatorSpeed = { delayMs -> viewModel.setSpectatorSpeed(delayMs) },
                 onToggleSound = { viewModel.toggleSound() },
                 onUndo = { viewModel.undoMove() },
                 onFlipBoard = { viewModel.flipBoard() },
@@ -168,6 +165,9 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
         AppScreen.MATCH_HISTORY -> {
             MatchHistoryScreen(
                 matchHistory = completedMatches,
+                cloudMatchHistory = uiState.cloudMatchHistory,
+                onOpenLocalMatch = { record -> viewModel.loadGame(record) },
+                onOpenCloudMatch = { entry -> viewModel.loadFromCloudMatch(entry) },
                 onDeleteMatch = { id -> viewModel.deleteSavedGame(id) },
                 onClearAllHistory = { viewModel.clearMatchHistory() },
                 onBack = { viewModel.navigateTo(AppScreen.MAIN_MENU) }

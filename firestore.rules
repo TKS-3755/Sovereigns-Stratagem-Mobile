@@ -51,6 +51,17 @@ service cloud.firestore {
              (!('eloDelta' in data) || data.eloDelta is int) &&
              (!('uncertaintyBefore' in data) || data.uncertaintyBefore is number) &&
              (!('uncertaintyAfter' in data) || data.uncertaintyAfter is number) &&
+             (!('onlineMatchId' in data) || (data.onlineMatchId is string && data.onlineMatchId.size() <= 128)) &&
+             (!('roomCode' in data) || (data.roomCode is string && data.roomCode.size() <= 16)) &&
+             (!('opponentUid' in data) || (data.opponentUid is string && data.opponentUid.size() <= 128)) &&
+             (!('opponentName' in data) || (data.opponentName is string && data.opponentName.size() <= 50)) &&
+             (!('opponentElo' in data) || data.opponentElo is int) &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 120)) &&
+             (!('status' in data) || (data.status is string && data.status.size() <= 300)) &&
+             (!('currentFen' in data) || (data.currentFen is string && data.currentFen.size() <= 500)) &&
+             (!('ssnHistory' in data) || (data.ssnHistory is string && data.ssnHistory.size() <= 50000)) &&
+             (!('activeMercenaries' in data) || (data.activeMercenaries is string && data.activeMercenaries.size() <= 120)) &&
+             (!('stateSnapshotJson' in data) || (data.stateSnapshotJson is string && data.stateSnapshotJson.size() <= 250000)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 

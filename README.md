@@ -12,10 +12,9 @@ An Android strategy board game built with Kotlin, Jetpack Compose, Room, and Clo
 
 ## Game Modes
 
-- **Play vs Sovereign Minimax AI**: Challenge an AI powered by iterative-deepening Minimax α-β pruning backed by local Room caching and collective Cloud Firestore opening priors.
+- **Play Vs. AI**: Challenge an AI powered by iterative-deepening Minimax α-β pruning backed by local Room caching and collective Cloud Firestore opening priors.
 - **Online Arena**: Real-time multiplayer using Cloud Firestore and Google Sign-In, featuring quick-match auto-pairing, open lobby challenges, 6-character private friend room codes, lower-Elo-first turn priority, live clocks, draw offers, timeout claims, rematches, and CBE-v2 Elo rating updates.
 - **Pass & Play**: Local 2-player mode with optional board auto-flip, move undo, and save/load match snapshots.
-- **Minimax Self-Play**: Autonomous AI vs. AI simulation mode to train and synchronize opening priors globally.
 
 ## Project Structure
 

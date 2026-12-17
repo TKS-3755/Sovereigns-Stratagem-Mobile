@@ -16,6 +16,7 @@ import com.example.engine.FirebaseMctsService
 import com.example.engine.RulesEngine
 import com.example.engine.SovereignAI
 import com.example.firestore.AuthHelper
+import com.example.firestore.FirestoreMatchEntry
 import com.example.firestore.OnlineMatch
 import com.example.firestore.OnlineMatchRepository
 import com.example.firestore.UserProfile
@@ -44,10 +45,9 @@ enum class AppScreen {
 }
 
 enum class GameMode(val displayName: String) {
-    VS_AI("Play vs Sovereign Minimax AI"),
-    PASS_AND_PLAY("Pass & Play (2 Players)"),
-    ONLINE("Online Arena (Chess.com Style)"),
-    AI_VS_AI("Minimax Self-Play (Train Cloud Book)")
+    VS_AI("Play Vs. AI"),
+    ONLINE("Play Online"),
+    PASS_AND_PLAY("Pass & Play")
 }
 
 enum class MatchTimer(val seconds: Int?, val displayName: String) {
@@ -74,8 +74,6 @@ data class GameUiState(
     val lastAiCommentary: String? = null,
     val lastAiResult: AiMoveResult? = null,
     val brainStats: CloudBrainStats = CloudBrainStats(),
-    val isSpectatorPaused: Boolean = false,
-    val spectatorDelayMs: Long = 800L,
     val selectedCoord: Coordinate? = null,
     val validMovesForSelected: List<Move> = emptyList(),
     val selectedDraftType: PieceType? = null,
@@ -110,6 +108,7 @@ data class GameUiState(
     val onlineMatch: OnlineMatch? = null,
     val openOnlineMatches: List<OnlineMatch> = emptyList(),
     val myOnlineMatches: List<OnlineMatch> = emptyList(),
+    val cloudMatchHistory: List<FirestoreMatchEntry> = emptyList(),
     val isOnlineBusy: Boolean = false,
     val onlineErrorMessage: String? = null,
     val recordedOnlineMatchIds: Set<String> = emptySet(),
@@ -133,6 +132,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var timerJob: Job? = null
     private var aiTurnJob: Job? = null
     private var userProfileJob: Job? = null
+    private var cloudMatchesJob: Job? = null
     private var openMatchesJob: Job? = null
     private var myMatchesJob: Job? = null
     private var activeOnlineMatchJob: Job? = null
@@ -161,6 +161,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             AuthHelper.authStateFlow().collect { user ->
                 userProfileJob?.cancel()
+                cloudMatchesJob?.cancel()
+                myMatchesJob?.cancel()
                 if (user != null) {
                     _uiState.value = _uiState.value.copy(isOnlineUser = true)
                     userRatingRepository.ensureProfile(user.uid, user.displayName)
@@ -169,19 +171,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             _uiState.value = _uiState.value.copy(currentUserProfile = profile)
                         }
                     }
+                    cloudMatchesJob = viewModelScope.launch {
+                        userRatingRepository.observeUserMatches(user.uid).collect { entries ->
+                            _uiState.value = _uiState.value.copy(cloudMatchHistory = entries)
+                        }
+                    }
+                    startMyMatchesObserver(user.uid)
                     firebaseMctsService.syncManager.onSignedIn()
                     if (_uiState.value.currentScreen == AppScreen.ONLINE_LOBBY) {
-                        startLobbyObservers(user.uid)
+                        startOpenLobbyObserver()
                     }
                 } else {
-                    stopLobbyObservers()
+                    stopOpenLobbyObserver()
                     activeOnlineMatchJob?.cancel()
                     _uiState.value = _uiState.value.copy(
                         isOnlineUser = false,
                         currentUserProfile = null,
                         openOnlineMatches = emptyList(),
                         myOnlineMatches = emptyList(),
-                        onlineMatch = null
+                        cloudMatchHistory = emptyList(),
+                        onlineMatch = null,
+                        recordedOnlineMatchIds = emptySet()
                     )
                 }
             }
@@ -227,7 +237,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             isAiThinking = false,
             lastAiCommentary = null,
             lastAiResult = null,
-            isSpectatorPaused = false,
             selectedCoord = null,
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
@@ -267,7 +276,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (screen != AppScreen.ONLINE_LOBBY) {
-            stopLobbyObservers()
+            stopOpenLobbyObserver()
         }
         if (screen == AppScreen.MAIN_MENU && _uiState.value.gameMode == GameMode.ONLINE) {
             timerJob?.cancel()
@@ -284,35 +293,53 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     // -------------------------------------------------------------------------
 
     fun openOnlineLobby() {
-        stopLobbyObservers()
+        stopOpenLobbyObserver()
         _uiState.value = _uiState.value.copy(
             currentScreen = AppScreen.ONLINE_LOBBY,
             onlineErrorMessage = null
         )
         val uid = Firebase.auth.currentUser?.uid
         if (uid != null) {
-            startLobbyObservers(uid)
+            startOpenLobbyObserver()
+            if (myMatchesJob?.isActive != true) {
+                startMyMatchesObserver(uid)
+            }
         }
     }
 
-    private fun startLobbyObservers(uid: String) {
+    private fun startOpenLobbyObserver() {
         openMatchesJob?.cancel()
         openMatchesJob = viewModelScope.launch {
             onlineMatchRepository.observeOpenPublicMatches().collect { openRooms ->
                 _uiState.value = _uiState.value.copy(openOnlineMatches = openRooms)
             }
         }
+    }
+
+    private fun startMyMatchesObserver(uid: String) {
         myMatchesJob?.cancel()
         myMatchesJob = viewModelScope.launch {
             onlineMatchRepository.observeMyMatches(uid).collect { myRooms ->
                 _uiState.value = _uiState.value.copy(myOnlineMatches = myRooms)
+                myRooms.forEach { room ->
+                    if (room.isTerminal &&
+                        !room.eloRecordedUids.contains(uid) &&
+                        !_uiState.value.recordedOnlineMatchIds.contains(room.id)
+                    ) {
+                        archiveTerminalOnlineMatchIfNeeded(
+                            match = room,
+                            uid = uid,
+                            parsedState = null,
+                            updateActiveMatchUi = (_uiState.value.onlineMatch?.id == room.id)
+                        )
+                    }
+                }
             }
         }
     }
 
-    private fun stopLobbyObservers() {
+    private fun stopOpenLobbyObserver() {
         openMatchesJob?.cancel()
-        myMatchesJob?.cancel()
     }
 
     fun clearOnlineError() {
@@ -445,7 +472,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         timerJob?.cancel()
         aiTurnJob?.cancel()
         activeOnlineMatchJob?.cancel()
-        stopLobbyObservers()
+        stopOpenLobbyObserver()
         matchTrajectory.clear()
 
         val uid = Firebase.auth.currentUser?.uid
@@ -465,7 +492,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             isAiThinking = false,
             lastAiCommentary = null,
             lastAiResult = null,
-            isSpectatorPaused = false,
             selectedCoord = null,
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
@@ -590,66 +616,135 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            if (!match.eloRecordedUids.contains(uid) && !_uiState.value.recordedOnlineMatchIds.contains(match.id)) {
-                _uiState.value = _uiState.value.copy(
-                    recordedOnlineMatchIds = _uiState.value.recordedOnlineMatchIds + match.id,
-                    isSyncingElo = true
-                )
-                val isDraw = match.winnerFaction == "DRAW" || parsedState.isDraw
-                val isWin = !isDraw && (match.winnerUid == uid || match.winnerFaction == myFaction.name)
-                val oppElo = match.getOpponentElo(uid)
-                val oppUnc = match.getOpponentUncertainty(uid)
-                val displayName = Firebase.auth.currentUser?.displayName
-                val movesCount = maxOf(match.moveCount, parsedState.moveHistory.size)
+            archiveTerminalOnlineMatchIfNeeded(
+                match = match,
+                uid = uid,
+                parsedState = parsedState,
+                updateActiveMatchUi = true
+            )
+        }
+    }
 
-                viewModelScope.launch {
-                    val outcomeRes = if (match.status == "RESIGNATION" && !isWin) {
-                        userRatingRepository.recordSurrender(
-                            userId = uid,
-                            displayName = displayName,
-                            userFaction = myFaction.name,
-                            movesCount = movesCount,
-                            modeName = "ONLINE",
-                            opponentElo = oppElo,
-                            opponentUncertainty = oppUnc
-                        )
-                    } else {
-                        userRatingRepository.recordMatchOutcome(
-                            userId = uid,
-                            displayName = displayName,
-                            isWin = isWin,
-                            isDraw = isDraw,
-                            userFaction = myFaction.name,
-                            movesCount = movesCount,
-                            modeName = "ONLINE",
-                            opponentElo = oppElo,
-                            opponentUncertainty = oppUnc
-                        )
-                    }
-                    outcomeRes.onSuccess { (delta, newElo) ->
-                        _uiState.value = _uiState.value.copy(
-                            onlineEloDelta = delta,
-                            isSyncingElo = false,
-                            currentUserProfile = _uiState.value.currentUserProfile?.copy(elo = newElo)
-                        )
-                    }.onFailure {
-                        _uiState.value = _uiState.value.copy(isSyncingElo = false)
-                    }
-                    onlineMatchRepository.markEloRecorded(match.id)
-                    repository.archiveCompletedMatch(
-                        parsedState,
-                        "Online vs ${match.getOpponentName(uid)} #${match.roomCode}"
+    private fun archiveTerminalOnlineMatchIfNeeded(
+        match: OnlineMatch,
+        uid: String,
+        parsedState: GameState? = null,
+        updateActiveMatchUi: Boolean = false
+    ) {
+        if (!match.isTerminal) return
+        if (match.eloRecordedUids.contains(uid) || _uiState.value.recordedOnlineMatchIds.contains(match.id)) {
+            return
+        }
+        val stateObj = parsedState
+            ?: GameStateSerializer.fromJsonString(match.stateSnapshotJson)
+            ?: GameState.fromSsFen(match.currentFen)
+        val myFaction = match.getPlayerFaction(uid) ?: stateObj.activeFaction
+        val isDraw = match.winnerFaction == "DRAW" || stateObj.isDraw
+        val isWin = !isDraw && (match.winnerUid == uid || match.winnerFaction == myFaction.name)
+        val oppUid = match.getOpponentUid(uid)
+        val oppName = match.getOpponentName(uid)
+        val oppElo = match.getOpponentElo(uid)
+        val oppUnc = match.getOpponentUncertainty(uid)
+        val displayName = Firebase.auth.currentUser?.displayName
+        val movesCount = maxOf(match.moveCount, stateObj.moveHistory.size)
+        val title = "Online vs $oppName #${match.roomCode}"
+        val statusSummary = match.statusMessage.ifBlank { stateObj.statusMessage }
+        val fen = match.currentFen.ifBlank { stateObj.toSsFen() }
+        val ssn = formatSsnHistory(stateObj)
+        val mercs = match.mercenaries.takeIf { it.isNotEmpty() }?.joinToString(",")
+            ?: formatMercenaries(stateObj)
+        val snapshotJson = match.stateSnapshotJson.ifBlank { GameStateSerializer.toJsonString(stateObj) }
+
+        _uiState.value = _uiState.value.copy(
+            recordedOnlineMatchIds = _uiState.value.recordedOnlineMatchIds + match.id,
+            isSyncingElo = if (updateActiveMatchUi) true else _uiState.value.isSyncingElo
+        )
+
+        viewModelScope.launch {
+            val outcomeRes = if (match.status == "RESIGNATION" && !isWin) {
+                userRatingRepository.recordSurrender(
+                    userId = uid,
+                    displayName = displayName,
+                    userFaction = myFaction.name,
+                    movesCount = movesCount,
+                    modeName = "ONLINE",
+                    opponentElo = oppElo,
+                    opponentUncertainty = oppUnc,
+                    onlineMatchId = match.id,
+                    roomCode = match.roomCode,
+                    opponentUid = oppUid,
+                    opponentName = oppName,
+                    title = title,
+                    status = statusSummary,
+                    currentFen = fen,
+                    ssnHistory = ssn,
+                    activeMercenaries = mercs,
+                    stateSnapshotJson = snapshotJson
+                )
+            } else {
+                userRatingRepository.recordMatchOutcome(
+                    userId = uid,
+                    displayName = displayName,
+                    isWin = isWin,
+                    isDraw = isDraw,
+                    userFaction = myFaction.name,
+                    movesCount = movesCount,
+                    modeName = "ONLINE",
+                    opponentElo = oppElo,
+                    opponentUncertainty = oppUnc,
+                    onlineMatchId = match.id,
+                    roomCode = match.roomCode,
+                    opponentUid = oppUid,
+                    opponentName = oppName,
+                    title = title,
+                    status = statusSummary,
+                    currentFen = fen,
+                    ssnHistory = ssn,
+                    activeMercenaries = mercs,
+                    stateSnapshotJson = snapshotJson
+                )
+            }
+            outcomeRes.onSuccess { (delta, newElo) ->
+                if (updateActiveMatchUi) {
+                    _uiState.value = _uiState.value.copy(
+                        onlineEloDelta = delta,
+                        isSyncingElo = false,
+                        currentUserProfile = _uiState.value.currentUserProfile?.copy(elo = newElo)
+                    )
+                }
+            }.onFailure { err ->
+                if (updateActiveMatchUi) {
+                    _uiState.value = _uiState.value.copy(
+                        isSyncingElo = false,
+                        onlineErrorMessage = err.localizedMessage ?: "Failed to save match to Cloud Firestore."
                     )
                 }
             }
+            onlineMatchRepository.markEloRecorded(match.id)
+            if (updateActiveMatchUi) {
+                repository.archiveCompletedMatch(stateObj, title)
+            }
         }
     }
+
+    private fun formatSsnHistory(state: GameState): String =
+        state.moveHistory.mapIndexed { idx, move ->
+            val turn = (idx / 2) + 1
+            if (idx % 2 == 0) "$turn. ${move.toSsnString()}" else move.toSsnString()
+        }.joinToString(" ")
+
+    private fun formatMercenaries(state: GameState): String =
+        state.barracksPool.keys.joinToString(",") { it.name }
 
     fun offerOnlineDraw() {
         val match = _uiState.value.onlineMatch ?: return
         if (!match.isActive) return
         viewModelScope.launch {
-            onlineMatchRepository.offerDraw(match.id)
+            onlineMatchRepository.offerDraw(match.id).onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    onlineErrorMessage = err.localizedMessage ?: "Could not offer draw in Firestore."
+                )
+            }
         }
     }
 
@@ -657,7 +752,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val match = _uiState.value.onlineMatch ?: return
         if (!match.isActive) return
         viewModelScope.launch {
-            onlineMatchRepository.acceptDraw(match, _uiState.value.gameState)
+            onlineMatchRepository.acceptDraw(match, _uiState.value.gameState).onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    onlineErrorMessage = err.localizedMessage ?: "Could not record draw in Firestore."
+                )
+            }
         }
     }
 
@@ -665,7 +764,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val match = _uiState.value.onlineMatch ?: return
         if (!match.isActive) return
         viewModelScope.launch {
-            onlineMatchRepository.declineDraw(match.id)
+            onlineMatchRepository.declineDraw(match.id).onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    onlineErrorMessage = err.localizedMessage ?: "Could not decline draw in Firestore."
+                )
+            }
         }
     }
 
@@ -690,7 +793,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 message = msg,
                 whiteTimeRemaining = state.whiteTimeRemaining ?: 0,
                 blackTimeRemaining = state.blackTimeRemaining ?: 0
-            )
+            ).onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    onlineErrorMessage = err.localizedMessage ?: "Could not declare timeout in Firestore."
+                )
+            }
         }
     }
 
@@ -701,13 +808,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             if (match.rematchOfferedByUid.isBlank()) {
-                onlineMatchRepository.offerRematch(match.id)
+                onlineMatchRepository.offerRematch(match.id).onFailure { err ->
+                    _uiState.value = _uiState.value.copy(
+                        onlineErrorMessage = err.localizedMessage ?: "Could not send rematch request."
+                    )
+                }
             } else if (match.rematchOfferedByUid != uid) {
                 val res = onlineMatchRepository.acceptRematchAndCreateRoom(
                     previousMatch = match,
                     myProfile = _uiState.value.currentUserProfile
                 )
                 res.onSuccess { newRoom -> enterOnlineMatchRoom(newRoom) }
+                    .onFailure { err ->
+                        _uiState.value = _uiState.value.copy(
+                            onlineErrorMessage = err.localizedMessage ?: "Could not start rematch room."
+                        )
+                    }
             }
         }
     }
@@ -786,24 +902,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(isSoundMuted = newMuted)
     }
 
-    fun toggleSpectatorPause() {
-        val newPaused = !_uiState.value.isSpectatorPaused
-        _uiState.value = _uiState.value.copy(isSpectatorPaused = newPaused)
-        if (!newPaused) {
-            triggerAiTurnIfNeeded()
-        }
-    }
-
-    fun setSpectatorSpeed(delayMs: Long) {
-        _uiState.value = _uiState.value.copy(spectatorDelayMs = delayMs)
-    }
-
-    fun stepSpectatorMove() {
-        if (_uiState.value.gameMode == GameMode.AI_VS_AI && !_uiState.value.gameState.isGameOver) {
-            performSingleAiStep()
-        }
-    }
-
     private fun isTurnBlockedForLocalPlayer(): Boolean {
         val state = _uiState.value
         return when (state.gameMode) {
@@ -813,7 +911,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val match = state.onlineMatch ?: return true
                 !match.isActive || state.gameState.activeFaction != state.humanFaction
             }
-            GameMode.AI_VS_AI -> true
         }
     }
 
@@ -823,7 +920,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             GameMode.PASS_AND_PLAY -> false
             GameMode.VS_AI -> state.gameState.activeFaction != state.humanFaction
             GameMode.ONLINE -> false
-            GameMode.AI_VS_AI -> true
         }
     }
 
@@ -1010,7 +1106,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             GameMode.PASS_AND_PLAY -> false
             GameMode.VS_AI -> nextState.activeFaction != _uiState.value.humanFaction
             GameMode.ONLINE -> false
-            GameMode.AI_VS_AI -> true
         }
         val autoSelectedCoord = if (bonusCoord != null && !aiControlledNext && (_uiState.value.gameMode != GameMode.ONLINE || nextState.activeFaction == _uiState.value.humanFaction)) bonusCoord else null
         val autoValidMoves = if (autoSelectedCoord != null) RulesEngine.getLegalMovesForPiece(nextState, autoSelectedCoord) else emptyList()
@@ -1041,7 +1136,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         lastMoveSsn = move.toSsnString(),
                         whiteTimeRemaining = whiteRem,
                         blackTimeRemaining = blackRem
-                    )
+                    ).onFailure { err ->
+                        _uiState.value = _uiState.value.copy(
+                            onlineErrorMessage = err.localizedMessage ?: "Failed to save move to Cloud Firestore."
+                        )
+                    }
                 }
             }
             return
@@ -1055,6 +1154,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isDraw = nextState.isDraw
             )
 
+            val modeTitle = when (_uiState.value.gameMode) {
+                GameMode.PASS_AND_PLAY -> "Pass & Play"
+                GameMode.VS_AI -> "Vs. AI"
+                GameMode.ONLINE -> "Online Arena"
+            }
+            val title = "$modeTitle #${System.currentTimeMillis() % 10000}"
+            val fen = nextState.toSsFen()
+            val ssn = formatSsnHistory(nextState)
+            val mercs = formatMercenaries(nextState)
+            val snapshotJson = GameStateSerializer.toJsonString(nextState)
+
             val user = Firebase.auth.currentUser
             if (user != null) {
                 val isWin = nextState.winner == _uiState.value.humanFaction
@@ -1067,7 +1177,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         isDraw = isDraw,
                         userFaction = _uiState.value.humanFaction.name,
                         movesCount = nextState.moveHistory.size,
-                        modeName = _uiState.value.gameMode.name
+                        modeName = _uiState.value.gameMode.name,
+                        title = title,
+                        status = nextState.statusMessage,
+                        currentFen = fen,
+                        ssnHistory = ssn,
+                        activeMercenaries = mercs,
+                        stateSnapshotJson = snapshotJson
                     )
                     outcomeRes.onSuccess { (delta, newElo) ->
                         _uiState.value = _uiState.value.copy(
@@ -1079,13 +1195,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             viewModelScope.launch {
-                val modeTitle = when (_uiState.value.gameMode) {
-                    GameMode.PASS_AND_PLAY -> "Pass & Play"
-                    GameMode.VS_AI -> "vs Sovereign Minimax AI"
-                    GameMode.ONLINE -> "Online Arena"
-                    GameMode.AI_VS_AI -> "Minimax Cloud Self-Play"
-                }
-                val title = "$modeTitle #${System.currentTimeMillis() % 10000}"
                 repository.archiveCompletedMatch(nextState, title)
             }
         } else {
@@ -1096,19 +1205,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun triggerAiTurnIfNeeded() {
         if (!isCurrentTurnAiControlled()) return
         if (_uiState.value.gameState.isGameOver) return
-        if (_uiState.value.gameMode == GameMode.AI_VS_AI && _uiState.value.isSpectatorPaused) return
 
         aiTurnJob?.cancel()
         aiTurnJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isAiThinking = true)
-
-            val delayDuration = if (_uiState.value.gameMode == GameMode.AI_VS_AI) {
-                _uiState.value.spectatorDelayMs
-            } else {
-                350L
-            }
-            delay(delayDuration)
-
+            delay(350L)
             performSingleAiStep()
         }
     }
@@ -1193,7 +1294,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             timerJob?.cancel()
             _uiState.value = _uiState.value.copy(showSurrenderConfirmation = false)
             viewModelScope.launch {
-                onlineMatchRepository.resignMatch(match, current)
+                onlineMatchRepository.resignMatch(match, current).onFailure { err ->
+                    _uiState.value = _uiState.value.copy(
+                        onlineErrorMessage = err.localizedMessage ?: "Failed to record resignation in Firestore."
+                    )
+                }
             }
             return
         }
@@ -1211,6 +1316,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val user = Firebase.auth.currentUser
         val movesCount = resignedState.moveHistory.size
+        val title = "Surrender Match #${System.currentTimeMillis() % 10000}"
+        val fen = resignedState.toSsFen()
+        val ssn = formatSsnHistory(resignedState)
+        val mercs = formatMercenaries(resignedState)
+        val snapshotJson = GameStateSerializer.toJsonString(resignedState)
 
         viewModelScope.launch {
             if (user != null) {
@@ -1223,7 +1333,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     displayName = user.displayName,
                     userFaction = humanFaction.name,
                     movesCount = movesCount,
-                    modeName = _uiState.value.gameMode.name
+                    modeName = _uiState.value.gameMode.name,
+                    title = title,
+                    status = reason,
+                    currentFen = fen,
+                    ssnHistory = ssn,
+                    activeMercenaries = mercs,
+                    stateSnapshotJson = snapshotJson
                 )
                 res.onSuccess { (delta, newElo) ->
                     val updated = _uiState.value.currentUserProfile?.copy(
@@ -1265,7 +1381,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         viewModelScope.launch {
-            val title = "Surrender Match #${System.currentTimeMillis() % 10000}"
             repository.archiveCompletedMatch(resignedState, title)
         }
     }
@@ -1326,7 +1441,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     lastMoveSsn = "50M-DRAW",
                     whiteTimeRemaining = _uiState.value.whiteTimeRemaining ?: match.whiteTimeRemaining,
                     blackTimeRemaining = _uiState.value.blackTimeRemaining ?: match.blackTimeRemaining
-                )
+                ).onFailure { err ->
+                    _uiState.value = _uiState.value.copy(
+                        onlineErrorMessage = err.localizedMessage ?: "Failed to record draw claim in Firestore."
+                    )
+                }
             }
             return
         }
@@ -1395,6 +1514,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
             matchTrajectory.clear()
         } catch (_: Exception) {}
+    }
+
+    fun loadFromCloudMatch(entry: FirestoreMatchEntry) {
+        val restoredState = GameStateSerializer.fromJsonString(entry.stateSnapshotJson)
+            ?: entry.currentFen.takeIf { it.isNotBlank() }?.let { fen ->
+                runCatching { GameState.fromSsFen(fen) }.getOrNull()
+            }
+            ?: return
+        val myFaction = Faction.entries.find { it.name.equals(entry.userFaction, ignoreCase = true) } ?: Faction.WHITE
+        _uiState.value = _uiState.value.copy(
+            gameState = restoredState,
+            currentScreen = AppScreen.IN_GAME,
+            gameMode = GameMode.PASS_AND_PLAY,
+            humanFaction = myFaction,
+            isBoardFlipped = myFaction == Faction.BLACK,
+            showSaveLoadDialog = false,
+            showEndDialog = restoredState.isGameOver,
+            selectedCoord = null,
+            validMovesForSelected = emptyList(),
+            selectedDraftType = null,
+            validDropCoords = emptyList(),
+            activeMercenaries = restoredState.activeMercenaries,
+            undoStack = emptyList(),
+            onlineMatch = null,
+            onlineEloDelta = entry.eloDelta
+        )
+        matchTrajectory.clear()
     }
 
     fun deleteSavedGame(id: Long) {
@@ -1592,6 +1738,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         timerJob?.cancel()
         aiTurnJob?.cancel()
+        userProfileJob?.cancel()
+        cloudMatchesJob?.cancel()
         openMatchesJob?.cancel()
         myMatchesJob?.cancel()
         activeOnlineMatchJob?.cancel()

@@ -45,9 +45,6 @@ fun GameScreen(
     onSelectDraftType: (PieceType?) -> Unit,
     onOpenCodexForType: (PieceType) -> Unit,
     onOpenCodex: () -> Unit,
-    onToggleSpectatorPause: () -> Unit,
-    onStepSpectator: () -> Unit,
-    onSetSpectatorSpeed: (Long) -> Unit,
     onToggleSound: () -> Unit,
     onUndo: () -> Unit,
     onFlipBoard: () -> Unit,
@@ -581,91 +578,17 @@ fun GameScreen(
                 }
             }
 
-            // MCTS Spectator / Self-Play Controls Bar
-            if (uiState.gameMode == GameMode.AI_VS_AI) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(BentoSurface)
-                        .border(1.dp, BentoBorder, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onToggleSpectatorPause,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (uiState.isSpectatorPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                    contentDescription = "Pause / Resume",
-                                    tint = BentoPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onStepSpectator,
-                                enabled = uiState.isSpectatorPaused,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.SkipNext,
-                                    contentDescription = "Step Move",
-                                    tint = if (uiState.isSpectatorPaused) BentoPrimaryDark else BentoTextSecondary.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "MINIMAX SELF-PLAY (TRAINING FIREBASE BOOK)",
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp,
-                            color = BentoPrimaryDark
-                        )
-
-                        // Speed buttons
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(1000L to "1x", 500L to "2x", 200L to "5x").forEach { (delayMs, label) ->
-                                val isSelected = uiState.spectatorDelayMs == delayMs
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) BentoPrimary else BentoSurfaceVariant)
-                                        .clickable { onSetSpectatorSpeed(delayMs) }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else BentoTextPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Bento Compartment: Treasury + Barracks Pool + Action status
-                BarracksDock(
-                    state = uiState.gameState,
-                    selectedDraftType = uiState.selectedDraftType,
-                    onSelectDraftType = onSelectDraftType,
-                    onOpenCodexForType = onOpenCodexForType,
-                    onOpenMercenaryRoster = onOpenMercenaryRoster,
-                    onOpenMercenaryDetail = onOpenMercenaryDetail,
-                    canTransformSelected = canTransformSelected,
-                    onOpenAlmightyTransform = onOpenAlmightyTransform
-                )
-            }
+            // Bento Compartment: Treasury + Barracks Pool + Action status
+            BarracksDock(
+                state = uiState.gameState,
+                selectedDraftType = uiState.selectedDraftType,
+                onSelectDraftType = onSelectDraftType,
+                onOpenCodexForType = onOpenCodexForType,
+                onOpenMercenaryRoster = onOpenMercenaryRoster,
+                onOpenMercenaryDetail = onOpenMercenaryDetail,
+                canTransformSelected = canTransformSelected,
+                onOpenAlmightyTransform = onOpenAlmightyTransform
+            )
 
             // Scrollable Game Log View for match event chronicle & rule triggers
             GameLogView(

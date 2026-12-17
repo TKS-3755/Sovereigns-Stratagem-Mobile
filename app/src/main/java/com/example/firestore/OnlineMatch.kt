@@ -59,6 +59,12 @@ data class OnlineMatch(
         else -> null
     }
 
+    fun getOpponentUid(uid: String?): String = when {
+        uid == hostUid -> guestUid
+        uid == guestUid -> hostUid
+        else -> ""
+    }
+
     fun getOpponentName(uid: String?): String = when {
         uid == hostUid -> guestName.ifBlank { "Waiting for opponent..." }
         uid == guestUid -> hostName

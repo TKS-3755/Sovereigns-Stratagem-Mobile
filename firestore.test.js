@@ -144,13 +144,13 @@ test("Authenticated owner: can create and update own profile with CBE-v2 fields"
   );
 });
 
-test("Authenticated user: can record CBE-v2 match history under own subcollection", async () => {
+test("Authenticated user: can record full CBE-v2 and online match archive under own subcollection", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const now = new Date(Date.now() - 1000);
 
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("match_1").set({
-      matchId: "match_1",
+    aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("om_match_1").set({
+      matchId: "om_match_1",
       userId: ALICE_UID,
       outcome: "SURRENDER",
       mode: "ONLINE",
@@ -162,12 +162,23 @@ test("Authenticated user: can record CBE-v2 match history under own subcollectio
       eloDelta: -24,
       uncertaintyBefore: 250.0,
       uncertaintyAfter: 235.5,
+      onlineMatchId: "om_match_1",
+      roomCode: "AB12CD",
+      opponentUid: BOB_UID,
+      opponentName: "Bob",
+      opponentElo: 1520,
+      title: "Online vs Bob #AB12CD",
+      status: "Alice resigned. Black wins!",
+      currentFen: "4glg4/11/p1p1p1p1p1p/11/11/11/11/11/P1P1P1P1P1P/11/4GLG4 [4C4A4S] 5 5 b - 0 1",
+      ssnHistory: "1. Pa4 Pa8",
+      activeMercenaries: "CAVALRY,ARTILLERY,RANGER",
+      stateSnapshotJson: "{\"activeFaction\":\"BLACK\"}",
       createdAt: now,
     })
   );
 
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").doc("match_1").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").doc("om_match_1").get());
 });
 
 test("Online Match Lifecycle: create room, query lobby, join with lower-Elo White, submit moves, terminal lock, rematch", async () => {

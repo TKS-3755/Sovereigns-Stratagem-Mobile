@@ -82,7 +82,7 @@ class OnlineMatchRepository(private val db: FirebaseFirestore) {
 
         val registration = db.collection("online_matches")
             .whereArrayContains("participantUids", uid)
-            .limit(20)
+            .limit(50)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     handleFirestoreError(error, OperationType.LIST, "online_matches")

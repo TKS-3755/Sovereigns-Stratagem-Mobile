@@ -44,5 +44,16 @@ data class FirestoreMatchEntry(
     val eloDelta: Int = -36,
     val uncertaintyBefore: Double = 250.0,
     val uncertaintyAfter: Double = 235.0,
+    val onlineMatchId: String = "",
+    val roomCode: String = "",
+    val opponentUid: String = "",
+    val opponentName: String = "",
+    val opponentElo: Int = 0,
+    val title: String = "",
+    val status: String = "",
+    val currentFen: String = "",
+    val ssnHistory: String = "",
+    val activeMercenaries: String = "",
+    val stateSnapshotJson: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
 )

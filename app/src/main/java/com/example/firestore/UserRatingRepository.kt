@@ -8,11 +8,14 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -136,6 +139,34 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             .flowOn(Dispatchers.IO)
     }
 
+    fun observeUserMatches(userId: String): Flow<List<FirestoreMatchEntry>> = callbackFlow {
+        val currentUid = Firebase.auth.currentUser?.uid
+        if (userId.isBlank() || currentUid == null || currentUid != userId) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val path = "users/$userId/matches"
+        val registration = db.collection("users").document(userId)
+            .collection("matches")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(50)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    handleFirestoreError(error, OperationType.LIST, path)
+                    return@addSnapshotListener
+                }
+                val entries = snapshot?.documents
+                    ?.mapNotNull { doc ->
+                        doc.toObject(FirestoreMatchEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }
+                    ?: emptyList()
+                trySend(entries)
+            }
+        awaitClose { registration.remove() }
+    }.flowOn(Dispatchers.IO)
+
     suspend fun ensureProfile(userId: String, displayName: String?): Result<UserProfile> = withContext(Dispatchers.IO) {
         val path = "users/$userId"
         try {
@@ -187,12 +218,36 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
         movesCount: Int,
         modeName: String = "VS_AI",
         opponentElo: Int = 1500,
-        opponentUncertainty: Double = 150.0
+        opponentUncertainty: Double = 150.0,
+        onlineMatchId: String? = null,
+        roomCode: String? = null,
+        opponentUid: String? = null,
+        opponentName: String? = null,
+        title: String? = null,
+        status: String? = null,
+        currentFen: String? = null,
+        ssnHistory: String? = null,
+        activeMercenaries: String? = null,
+        stateSnapshotJson: String? = null
     ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
         val path = "users/$userId"
         try {
             val profileRes = ensureProfile(userId, displayName)
             val currentProfile = profileRes.getOrNull() ?: UserProfile(id = userId, userId = userId, elo = 1500)
+            val docRef = db.collection("users").document(userId)
+            val cleanOnlineId = onlineMatchId?.trim()?.take(128)?.ifBlank { null }
+            val matchId = cleanOnlineId ?: UUID.randomUUID().toString().take(12)
+            val matchDocRef = docRef.collection("matches").document(matchId)
+
+            if (cleanOnlineId != null) {
+                val existingMatchSnap = matchDocRef.get().await()
+                if (existingMatchSnap.exists()) {
+                    val recordedDelta = existingMatchSnap.getLong("eloDelta")?.toInt() ?: 0
+                    val recordedAfter = existingMatchSnap.getLong("eloAfter")?.toInt() ?: currentProfile.elo
+                    return@withContext Result.success(Pair(recordedDelta, recordedAfter))
+                }
+            }
+
             val oldElo = currentProfile.elo
             val isFirst = userFaction.equals("WHITE", ignoreCase = true)
 
@@ -210,7 +265,6 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             val eloDelta = cbe.eloDelta.coerceAtMost(-12)
             val newElo = maxOf(100, oldElo + eloDelta)
 
-            val docRef = db.collection("users").document(userId)
             val userUpdates = hashMapOf(
                 "elo" to newElo,
                 "uncertainty" to cbe.newUncertainty,
@@ -223,13 +277,12 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             )
             docRef.set(userUpdates, SetOptions.merge()).await()
 
-            val matchId = UUID.randomUUID().toString().take(12)
             val opponentFaction = if (userFaction.equals("WHITE", ignoreCase = true)) "BLACK" else "WHITE"
-            val matchData = hashMapOf(
+            val matchData = hashMapOf<String, Any>(
                 "matchId" to matchId,
                 "userId" to userId,
                 "outcome" to "SURRENDER",
-                "mode" to modeName,
+                "mode" to modeName.take(50),
                 "winnerFaction" to opponentFaction,
                 "userFaction" to userFaction,
                 "movesCount" to movesCount,
@@ -240,7 +293,21 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
                 "uncertaintyAfter" to cbe.newUncertainty,
                 "createdAt" to FieldValue.serverTimestamp()
             )
-            docRef.collection("matches").document(matchId).set(matchData).await()
+            putOptionalArchiveFields(
+                target = matchData,
+                onlineMatchId = cleanOnlineId,
+                roomCode = roomCode,
+                opponentUid = opponentUid,
+                opponentName = opponentName,
+                opponentElo = if (cleanOnlineId != null || !opponentName.isNullOrBlank()) opponentElo else null,
+                title = title,
+                status = status,
+                currentFen = currentFen,
+                ssnHistory = ssnHistory,
+                activeMercenaries = activeMercenaries,
+                stateSnapshotJson = stateSnapshotJson
+            )
+            matchDocRef.set(matchData).await()
 
             Log.i(TAG, "Surrender recorded in Firestore! Old Elo: $oldElo, New Elo: $newElo ($eloDelta)")
             Result.success(Pair(eloDelta, newElo))
@@ -261,12 +328,36 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
         movesCount: Int,
         modeName: String = "VS_AI",
         opponentElo: Int = 1500,
-        opponentUncertainty: Double = 150.0
+        opponentUncertainty: Double = 150.0,
+        onlineMatchId: String? = null,
+        roomCode: String? = null,
+        opponentUid: String? = null,
+        opponentName: String? = null,
+        title: String? = null,
+        status: String? = null,
+        currentFen: String? = null,
+        ssnHistory: String? = null,
+        activeMercenaries: String? = null,
+        stateSnapshotJson: String? = null
     ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
         val path = "users/$userId"
         try {
             val profileRes = ensureProfile(userId, displayName)
             val currentProfile = profileRes.getOrNull() ?: UserProfile(id = userId, userId = userId, elo = 1500)
+            val docRef = db.collection("users").document(userId)
+            val cleanOnlineId = onlineMatchId?.trim()?.take(128)?.ifBlank { null }
+            val matchId = cleanOnlineId ?: UUID.randomUUID().toString().take(12)
+            val matchDocRef = docRef.collection("matches").document(matchId)
+
+            if (cleanOnlineId != null) {
+                val existingMatchSnap = matchDocRef.get().await()
+                if (existingMatchSnap.exists()) {
+                    val recordedDelta = existingMatchSnap.getLong("eloDelta")?.toInt() ?: 0
+                    val recordedAfter = existingMatchSnap.getLong("eloAfter")?.toInt() ?: currentProfile.elo
+                    return@withContext Result.success(Pair(recordedDelta, recordedAfter))
+                }
+            }
+
             val oldElo = currentProfile.elo
             val isFirst = userFaction.equals("WHITE", ignoreCase = true)
 
@@ -290,7 +381,6 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             val newElo = cbe.newElo
             val eloDelta = cbe.eloDelta
 
-            val docRef = db.collection("users").document(userId)
             val userUpdates = hashMapOf<String, Any>(
                 "elo" to newElo,
                 "uncertainty" to cbe.newUncertainty,
@@ -306,7 +396,6 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             }
             docRef.set(userUpdates, SetOptions.merge()).await()
 
-            val matchId = UUID.randomUUID().toString().take(12)
             val outcomeStr = when {
                 isWin -> "WIN"
                 isDraw -> "DRAW"
@@ -317,11 +406,11 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
                 isWin -> userFaction
                 else -> if (userFaction.equals("WHITE", ignoreCase = true)) "BLACK" else "WHITE"
             }
-            val matchData = hashMapOf(
+            val matchData = hashMapOf<String, Any>(
                 "matchId" to matchId,
                 "userId" to userId,
                 "outcome" to outcomeStr,
-                "mode" to modeName,
+                "mode" to modeName.take(50),
                 "winnerFaction" to winnerFaction,
                 "userFaction" to userFaction,
                 "movesCount" to movesCount,
@@ -332,7 +421,21 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
                 "uncertaintyAfter" to cbe.newUncertainty,
                 "createdAt" to FieldValue.serverTimestamp()
             )
-            docRef.collection("matches").document(matchId).set(matchData).await()
+            putOptionalArchiveFields(
+                target = matchData,
+                onlineMatchId = cleanOnlineId,
+                roomCode = roomCode,
+                opponentUid = opponentUid,
+                opponentName = opponentName,
+                opponentElo = if (cleanOnlineId != null || !opponentName.isNullOrBlank()) opponentElo else null,
+                title = title,
+                status = status,
+                currentFen = currentFen,
+                ssnHistory = ssnHistory,
+                activeMercenaries = activeMercenaries,
+                stateSnapshotJson = stateSnapshotJson
+            )
+            matchDocRef.set(matchData).await()
 
             Result.success(Pair(eloDelta, newElo))
         } catch (e: CancellationException) {
@@ -341,5 +444,34 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
             handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
+    }
+
+    private fun putOptionalArchiveFields(
+        target: MutableMap<String, Any>,
+        onlineMatchId: String?,
+        roomCode: String?,
+        opponentUid: String?,
+        opponentName: String?,
+        opponentElo: Int?,
+        title: String?,
+        status: String?,
+        currentFen: String?,
+        ssnHistory: String?,
+        activeMercenaries: String?,
+        stateSnapshotJson: String?
+    ) {
+        onlineMatchId?.take(128)?.ifBlank { null }?.let { target["onlineMatchId"] = it }
+        roomCode?.take(16)?.ifBlank { null }?.let { target["roomCode"] = it }
+        opponentUid?.take(128)?.ifBlank { null }?.let { target["opponentUid"] = it }
+        opponentName?.take(50)?.ifBlank { null }?.let { target["opponentName"] = it }
+        if (opponentElo != null && opponentElo > 0) {
+            target["opponentElo"] = opponentElo
+        }
+        title?.take(120)?.ifBlank { null }?.let { target["title"] = it }
+        status?.take(300)?.ifBlank { null }?.let { target["status"] = it }
+        currentFen?.take(500)?.ifBlank { null }?.let { target["currentFen"] = it }
+        ssnHistory?.take(50000)?.ifBlank { null }?.let { target["ssnHistory"] = it }
+        activeMercenaries?.take(120)?.ifBlank { null }?.let { target["activeMercenaries"] = it }
+        stateSnapshotJson?.take(250000)?.ifBlank { null }?.let { target["stateSnapshotJson"] = it }
     }
 }

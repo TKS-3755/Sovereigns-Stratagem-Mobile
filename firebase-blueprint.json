@@ -42,6 +42,17 @@
         "eloDelta": { "type": "integer", "description": "Elo delta from match" },
         "uncertaintyBefore": { "type": "number", "description": "Uncertainty before match" },
         "uncertaintyAfter": { "type": "number", "description": "Uncertainty after match" },
+        "onlineMatchId": { "type": "string", "description": "Source online_matches document ID if online" },
+        "roomCode": { "type": "string", "description": "Online room code if online" },
+        "opponentUid": { "type": "string", "description": "Opponent Firebase UID if online" },
+        "opponentName": { "type": "string", "description": "Opponent display name" },
+        "opponentElo": { "type": "integer", "description": "Opponent Elo at match time" },
+        "title": { "type": "string", "description": "Human-readable match title" },
+        "status": { "type": "string", "description": "Final status summary" },
+        "currentFen": { "type": "string", "description": "Final 11x11 SS-FEN board state" },
+        "ssnHistory": { "type": "string", "description": "Full SSN move notation log" },
+        "activeMercenaries": { "type": "string", "description": "Active Barracks mercenary pool" },
+        "stateSnapshotJson": { "type": "string", "description": "Full lossless GameState JSON snapshot" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Match timestamp" }
       },
       "required": ["matchId", "userId", "outcome", "createdAt"]

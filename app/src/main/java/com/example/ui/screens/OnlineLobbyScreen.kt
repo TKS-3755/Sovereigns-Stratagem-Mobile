@@ -701,6 +701,118 @@ fun OnlineLobbyScreen(
                 }
             }
 
+            // Completed Online Games saved in Firestore
+            val completedOnlineMatches = myMatches.filter { it.isTerminal }
+            if (completedOnlineMatches.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RECENT CLOUD MATCHES (${completedOnlineMatches.size})",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.8.sp,
+                            color = BentoPrimaryDark
+                        )
+                        Text(
+                            text = "Saved in Firestore",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = BentoPrimary
+                        )
+                    }
+                }
+                items(completedOnlineMatches, key = { "done_${it.id}" }) { match ->
+                    val myFaction = match.getPlayerFaction(currentUid)
+                    val isDraw = match.winnerFaction == "DRAW"
+                    val isWin = !isDraw && (match.winnerUid == currentUid || (myFaction != null && match.winnerFaction == myFaction.name))
+                    val outcomeBadge = when {
+                        isDraw -> "DRAW"
+                        isWin -> "WIN"
+                        else -> "LOSS"
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = BentoSurface),
+                        border = BorderStroke(1.dp, BentoBorder),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                when {
+                                                    isWin -> BentoPrimaryContainer
+                                                    isDraw -> BentoSurfaceVariant
+                                                    else -> BentoErrorContainer
+                                                }
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = outcomeBadge,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = when {
+                                                isWin -> BentoPrimaryDark
+                                                isDraw -> BentoTextSecondary
+                                                else -> BentoError
+                                            }
+                                        )
+                                    }
+                                    Text(
+                                        text = "vs ${match.getOpponentName(currentUid)} #${match.roomCode}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BentoTextPrimary
+                                    )
+                                }
+                                Text(
+                                    text = "${match.status} • ${match.moveCount} plies",
+                                    fontSize = 10.sp,
+                                    color = BentoTextSecondary
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { onResumeMatch(match) },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, BentoPrimary),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("button_inspect_match_${match.id}")
+                            ) {
+                                Text(
+                                    text = "Inspect",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BentoPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
