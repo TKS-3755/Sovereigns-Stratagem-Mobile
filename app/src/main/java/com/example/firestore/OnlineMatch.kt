@@ -32,6 +32,7 @@ data class OnlineMatch(
     val stateSnapshotJson: String = "",
     val mercenaries: List<String> = emptyList(),
     val tournamentMimic: Boolean = true,
+    val frontierTidesEnabled: Boolean = true,
     val matchTimerSeconds: Int = 600,
     val turnTimerSeconds: Int = 30,
     val whiteTimeRemaining: Int = 600,

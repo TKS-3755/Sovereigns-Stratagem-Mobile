@@ -160,38 +160,67 @@ fun PieceToken(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val icon = getPieceIcon(piece.activeType)
-            Icon(
-                imageVector = icon,
-                contentDescription = piece.activeType.unitName,
-                tint = iconColor,
-                modifier = Modifier.size(size * 0.54f)
-            )
-
-            // Letter / Star badge
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+        if (size >= 20.dp) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxSize()
             ) {
-                if (piece.isPromoted) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = "Veteran",
-                        tint = if (isWhite) BentoPrimary else BentoPrimaryLight,
-                        modifier = Modifier.size(7.dp)
+                val icon = getPieceIcon(piece.activeType)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = piece.activeType.unitName,
+                    tint = iconColor,
+                    modifier = Modifier.size(size * 0.54f)
+                )
+
+                // Letter / Star badge
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (piece.isPromoted) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Veteran",
+                            tint = if (isWhite) BentoPrimary else BentoPrimaryLight,
+                            modifier = Modifier.size(7.dp)
+                        )
+                    }
+                    Text(
+                        text = "${piece.activeType.code}${if (piece.isTransformed) "°" else ""}",
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Black,
+                        color = iconColor.copy(alpha = 0.85f),
+                        lineHeight = 7.sp
                     )
                 }
-                Text(
-                    text = "${piece.activeType.code}${if (piece.isTransformed) "°" else ""}",
-                    fontSize = 7.sp,
-                    fontWeight = FontWeight.Black,
-                    color = iconColor.copy(alpha = 0.85f),
-                    lineHeight = 7.sp
+            }
+        } else {
+            // High-density 21x21 mobile board token: full icon + crisp corner pips
+            Icon(
+                imageVector = getPieceIcon(piece.activeType),
+                contentDescription = piece.activeType.unitName,
+                tint = iconColor,
+                modifier = Modifier.size(size * 0.68f)
+            )
+            if (piece.isPromoted) {
+                Box(
+                    modifier = Modifier
+                        .size(4.5.dp)
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(if (isWhite) BentoPrimary else Color(0xFFFFD54F))
+                        .border(0.5.dp, Color.White, CircleShape)
+                )
+            } else if (piece.isTransformed) {
+                Box(
+                    modifier = Modifier
+                        .size(4.5.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(Color(0xFF00E5FF))
+                        .border(0.5.dp, Color.White, CircleShape)
                 )
             }
         }
@@ -200,20 +229,22 @@ fun PieceToken(
         if (piece.isStationary) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(if (size >= 20.dp) 10.dp else 6.dp)
                     .align(Alignment.TopStart)
-                    .padding(1.dp)
+                    .padding(0.5.dp)
                     .clip(CircleShape)
                     .background(BentoPrimaryDark.copy(alpha = 0.85f))
                     .border(0.5.dp, BentoPrimaryLight, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.HourglassEmpty,
-                    contentDescription = "Stationary",
-                    tint = Color.White,
-                    modifier = Modifier.size(6.dp)
-                )
+                if (size >= 20.dp) {
+                    Icon(
+                        imageVector = Icons.Default.HourglassEmpty,
+                        contentDescription = "Stationary",
+                        tint = Color.White,
+                        modifier = Modifier.size(6.dp)
+                    )
+                }
             }
         }
 
@@ -256,5 +287,7 @@ fun getPieceIcon(type: PieceType): ImageVector = when (type) {
     PieceType.DERVISH -> Icons.Default.Cyclone
     PieceType.NECROMANCER -> Icons.Default.Healing
     PieceType.DRAGOON -> Icons.Default.DoubleArrow
+    PieceType.SAPPER -> Icons.Default.Build
+    PieceType.COMMANDER -> Icons.Default.Flag
     PieceType.ALMIGHTY -> Icons.Default.AutoAwesome
 }

@@ -2,6 +2,7 @@ package com.example.firestore
 
 import android.content.Context
 import com.example.R
+import com.example.model.Coordinate
 import com.example.model.Faction
 import com.example.model.GameState
 import com.example.model.GameStateSerializer
@@ -136,13 +137,13 @@ class OnlineMatchRepository(private val db: FirebaseFirestore) {
                 .take(30).ifBlank { "Commander" }
             val elo = (profile?.elo ?: 1500).coerceIn(100, 5000)
             val uncertainty = (profile?.uncertainty ?: 250.0).coerceIn(10.0, 500.0)
-            val mercList = mercenaries.take(3).ifEmpty {
-                listOf(PieceType.CAVALRY, PieceType.ARTILLERY, PieceType.RANGER)
+            val mercList = mercenaries.distinct().take(Coordinate.BARRACKS_CLASS_COUNT).ifEmpty {
+                GameState.DEFAULT_MERCENARIES
             }
             val initialGameState = GameState.createInitial(
                 mercenaries = mercList,
-                startingFaction = Faction.WHITE,
-                isTournamentMimicMode = tournamentMimic
+                isTournamentMimicMode = tournamentMimic,
+                frontierTidesEnabled = true
             )
             val fen = initialGameState.toSsFen()
             val snapshotJson = GameStateSerializer.toJsonString(initialGameState)
@@ -172,6 +173,7 @@ class OnlineMatchRepository(private val db: FirebaseFirestore) {
                 "stateSnapshotJson" to snapshotJson,
                 "mercenaries" to mercList.map { it.name },
                 "tournamentMimic" to tournamentMimic,
+                "frontierTidesEnabled" to true,
                 "matchTimerSeconds" to safeMatchTime,
                 "turnTimerSeconds" to safeTurnTime,
                 "whiteTimeRemaining" to safeMatchTime,
@@ -206,6 +208,7 @@ class OnlineMatchRepository(private val db: FirebaseFirestore) {
                     stateSnapshotJson = snapshotJson,
                     mercenaries = mercList.map { it.name },
                     tournamentMimic = tournamentMimic,
+                    frontierTidesEnabled = true,
                     matchTimerSeconds = safeMatchTime,
                     turnTimerSeconds = safeTurnTime,
                     whiteTimeRemaining = safeMatchTime,
@@ -669,8 +672,8 @@ class OnlineMatchRepository(private val db: FirebaseFirestore) {
             val uid = requireUserId()
             val mercs = previousMatch.mercenaries.mapNotNull { name ->
                 PieceType.entries.find { it.name == name }
-            }.take(3).ifEmpty {
-                listOf(PieceType.CAVALRY, PieceType.ARTILLERY, PieceType.RANGER)
+            }.distinct().take(Coordinate.BARRACKS_CLASS_COUNT).ifEmpty {
+                GameState.DEFAULT_MERCENARIES
             }
             val newRoomRes = createMatchRoom(
                 profile = myProfile,

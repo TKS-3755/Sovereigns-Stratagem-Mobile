@@ -5,7 +5,7 @@ This package contains the deterministic game rules evaluator and the iterative-d
 ## Files
 
 - **`RulesEngine.kt`**
-  - Generates legal maneuvers and Call to Arms drops for all Base Units and 16 Mercenary classes (including special abilities such as Artillery screens, Assassin infiltration, Zealot Bloodlust chain kills, Ranger snipes, Hoplite directional shield immunity, Illusionist swaps and Mystic bonus moves, Falconer leap-checks, Inquisitor condemnation/regicide, Golem push/crush, Dervish cleave, Necromancer vanguard raise, Dragoon impale, and Mimic/All Mighty transformations).
+  - Generates legal maneuvers and Call to Arms drops across the 21x21 grid for all Base Units and 18 Mercenary classes (including special abilities such as Artillery screens, Assassin infiltration, Zealot Bloodlust chain kills, Ranger snipes, Hoplite directional shield immunity, Illusionist swaps and Mystic bonus moves, Falconer leap-checks, Inquisitor condemnation/regicide, Golem push/crush, Dervish cleave, Necromancer vanguard raise, Dragoon impale, Sapper plant/detonate mines, Commander 3x3 Brace Aura & Command Step, and Mimic/All Mighty transformations), plus mandatory cyclic Frontier River Tides across Rows 10–12.
   - Applies moves, maintains 50-move / 80-move / threefold repetition / stalemate / insufficient material draw checks, and emits structured `GameLogEntry` records.
 
 - **`SovereignAI.kt`**

@@ -162,7 +162,7 @@ fun SaveLoadDialog(
                                         Text(
                                             text = "• Active Turn: ${currentGameState?.activeFaction?.displayName}\n" +
                                                     "• Turn Number: ${currentGameState?.fullMoveCount}\n" +
-                                                    "• Draft Seals: White ${currentGameState?.whiteSeals}/5, Black ${currentGameState?.blackSeals}/5\n" +
+                                                    "• Draft Seals: White ${currentGameState?.whiteSeals}/${com.example.model.Coordinate.MAX_SEALS}, Black ${currentGameState?.blackSeals}/${com.example.model.Coordinate.MAX_SEALS}\n" +
                                                     "• Total Pieces on Board: ${currentGameState?.board?.size ?: 0}",
                                             fontSize = 11.sp,
                                             color = BentoPrimaryDark,
@@ -247,10 +247,9 @@ fun SaveLoadDialog(
                                                 )
                                             }
 
-                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(
-                                                    onClick = { onDeleteGame(record.id) },
-                                                    modifier = Modifier.size(32.dp)
+                                                    onClick = { onDeleteGame(record.id) }
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.DeleteOutline,
@@ -268,7 +267,7 @@ fun SaveLoadDialog(
                                                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary),
                                                     shape = RoundedCornerShape(12.dp),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                                    modifier = Modifier.height(32.dp).testTag("button_load_${record.id}")
+                                                    modifier = Modifier.heightIn(min = 48.dp).testTag("button_load_${record.id}")
                                                 ) {
                                                     Text("Load", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                                 }
@@ -301,7 +300,7 @@ fun SaveLoadDialog(
                                         importFenInput = it
                                         fenError = null
                                     },
-                                    placeholder = { Text("[4C4A4R] 5 5 W - 0 1/81/...", fontSize = 10.sp) },
+                                    placeholder = { Text("[4C4A4S4O] 8 8 W - 0 1/9eme9/...", fontSize = 10.sp) },
                                     shape = RoundedCornerShape(14.dp),
                                     maxLines = 3,
                                     colors = OutlinedTextFieldDefaults.colors(

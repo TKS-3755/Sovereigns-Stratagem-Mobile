@@ -49,7 +49,7 @@
         "opponentElo": { "type": "integer", "description": "Opponent Elo at match time" },
         "title": { "type": "string", "description": "Human-readable match title" },
         "status": { "type": "string", "description": "Final status summary" },
-        "currentFen": { "type": "string", "description": "Final 11x11 SS-FEN board state" },
+        "currentFen": { "type": "string", "description": "Final 21x21 SS-FEN board state" },
         "ssnHistory": { "type": "string", "description": "Full SSN move notation log" },
         "activeMercenaries": { "type": "string", "description": "Active Barracks mercenary pool" },
         "stateSnapshotJson": { "type": "string", "description": "Full lossless GameState JSON snapshot" },
@@ -100,12 +100,12 @@
         "winnerUid": { "type": "string", "description": "Winning player UID or empty" },
         "winnerFaction": { "type": "string", "description": "WHITE, BLACK, DRAW, or empty" },
         "statusMessage": { "type": "string", "description": "Human-readable match status summary" },
-        "currentFen": { "type": "string", "description": "Current 11x11 SS-FEN string" },
+        "currentFen": { "type": "string", "description": "Current 21x21 SS-FEN string" },
         "stateSnapshotJson": { "type": "string", "description": "Complete lossless GameState JSON snapshot" },
         "mercenaries": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "3 active Barracks mercenary class names"
+          "description": "4 active Barracks mercenary class names"
         },
         "tournamentMimic": { "type": "boolean", "description": "Tournament Mimic vs Household All Mighty" },
         "matchTimerSeconds": { "type": "integer", "description": "Base match clock per player in seconds (0 = unlimited)" },

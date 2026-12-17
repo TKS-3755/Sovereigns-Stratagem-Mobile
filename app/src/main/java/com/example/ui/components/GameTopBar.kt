@@ -96,7 +96,7 @@ fun GameTopBar(
                         }
                     }
                     Text(
-                        text = "11x11 BATTLEFIELD",
+                        text = "21x21 BATTLEFIELD",
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -192,7 +192,7 @@ fun GameTopBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Groups,
-                            contentDescription = "15 Mercenaries Roster",
+                            contentDescription = "Mercenaries Roster",
                             tint = BentoPrimary,
                             modifier = Modifier.size(18.dp)
                         )

@@ -1,84 +1,127 @@
 package com.example.model
 
+import kotlin.math.abs
+
 /**
- * Represents a position on the 11x11 board (Version 5.2).
- * file: 0..10 corresponds to 'A'..'K'
- * rank: 0..10 corresponds to 1..11 (0 is Row 1 = White home, 10 is Row 11 = Black home)
+ * Represents a position on the 21x21 battlefield (Official Expansion).
+ * Files: 0..20 (a..u)
+ * Ranks: 0..20 (1..21)
  */
 data class Coordinate(val file: Int, val rank: Int) {
     init {
-        require(file in 0..10) { "File out of bounds: $file" }
-        require(rank in 0..10) { "Rank out of bounds: $rank" }
+        require(file in 0..MAX_INDEX) { "File must be in 0..$MAX_INDEX, got $file" }
+        require(rank in 0..MAX_INDEX) { "Rank must be in 0..$MAX_INDEX, got $rank" }
     }
 
-    val fileChar: Char get() = ('A'.code + file).toChar()
-    val rankNum: Int get() = rank + 1
-    val notation: String get() = "${fileChar.lowercaseChar()}$rankNum"
+    val fileChar: Char get() = ('a' + file)
+    val rankNumber: Int get() = rank + 1
+    val notation: String get() = "$fileChar$rankNumber"
 
     /**
-     * Checks if this coordinate is inside the player's Citadel (3x3 zone).
-     * White Citadel: E1-G3 (files 4..6, ranks 0..2)
-     * Black Citadel: E9-G11 (files 4..6, ranks 8..10)
+     * Checks if this coordinate falls inside the given faction's 5x5 Citadel:
+     * White Citadel: files I-M (8..12), ranks 1-5 (0..4)
+     * Black Citadel: files I-M (8..12), ranks 17-21 (16..20)
      */
-    fun isCitadel(faction: Faction): Boolean = when (faction) {
-        Faction.WHITE -> file in 4..6 && rank in 0..2
-        Faction.BLACK -> file in 4..6 && rank in 8..10
+    fun isCitadel(faction: Faction): Boolean {
+        val inCenterFiles = file in CITADEL_FILES
+        return when (faction) {
+            Faction.WHITE -> inCenterFiles && rank in WHITE_CITADEL_RANKS
+            Faction.BLACK -> inCenterFiles && rank in BLACK_CITADEL_RANKS
+        }
     }
 
-    /**
-     * Is this coordinate inside ANY Citadel
-     */
-    val isAnyCitadel: Boolean get() = (file in 4..6 && rank in 0..2) || (file in 4..6 && rank in 8..10)
+    val isAnyCitadel: Boolean
+        get() = file in CITADEL_FILES && (rank in WHITE_CITADEL_RANKS || rank in BLACK_CITADEL_RANKS)
 
     /**
-     * The Frontier (The River): Row 6 (rank index 5)
+     * Checks if this coordinate is on the 3-row center Frontier (Rows 10, 11, 12 -> ranks 9..11).
      */
-    val isFrontier: Boolean get() = rank == 5
+    val isFrontier: Boolean get() = rank in FRONTIER_RANKS
 
     /**
-     * Home territory:
-     * White: Rows 1..5 (ranks 0..4)
-     * Black: Rows 7..11 (ranks 6..10)
+     * Checks if this coordinate is in the Home Territory of the given faction (strictly behind the Frontier).
      */
     fun isHomeTerritory(faction: Faction): Boolean = when (faction) {
-        Faction.WHITE -> rank in 0..4
-        Faction.BLACK -> rank in 6..10
+        Faction.WHITE -> rank < FRONTIER_RANKS.first
+        Faction.BLACK -> rank > FRONTIER_RANKS.last
     }
 
-    /**
-     * Chebyshev distance (maximum of horizontal and vertical distance)
-     */
+    fun isBackRank(faction: Faction): Boolean = when (faction) {
+        Faction.WHITE -> rank == 0
+        Faction.BLACK -> rank == MAX_INDEX
+    }
+
+    fun isPromotionRank(faction: Faction): Boolean = when (faction) {
+        Faction.WHITE -> rank == MAX_INDEX
+        Faction.BLACK -> rank == 0
+    }
+
+    fun chebyshevDistanceTo(other: Coordinate): Int {
+        return maxOf(abs(file - other.file), abs(rank - other.rank))
+    }
+
     fun distanceTo(other: Coordinate): Int = chebyshevDistanceTo(other)
 
-    fun chebyshevDistanceTo(other: Coordinate): Int =
-        maxOf(kotlin.math.abs(file - other.file), kotlin.math.abs(rank - other.rank))
+    fun manhattanDistanceTo(other: Coordinate): Int {
+        return abs(file - other.file) + abs(rank - other.rank)
+    }
 
-    /**
-     * Manhattan distance
-     */
-    fun manhattanDistanceTo(other: Coordinate): Int =
-        kotlin.math.abs(file - other.file) + kotlin.math.abs(rank - other.rank)
+    fun isOrthogonalAdjacent(other: Coordinate): Boolean {
+        return (abs(file - other.file) == 1 && rank == other.rank) ||
+               (abs(rank - other.rank) == 1 && file == other.file)
+    }
+
+    fun offset(df: Int, dr: Int): Coordinate? {
+        val nf = file + df
+        val nr = rank + dr
+        return if (nf in 0..MAX_INDEX && nr in 0..MAX_INDEX) CACHE[nf][nr] else null
+    }
+
+    override fun toString(): String = notation
 
     companion object {
-        private val CACHE = Array(11) { f ->
-            Array(11) { r ->
-                Coordinate(f, r)
-            }
+        const val BOARD_SIZE = 21
+        const val MAX_INDEX = 20
+        const val CENTER_FILE = 10 // Column K
+        const val FRONTIER_CENTER_RANK = 10 // Row 11
+        val CITADEL_FILES = 8..12 // Columns I, J, K, L, M
+        val WHITE_CITADEL_RANKS = 0..4 // Rows 1..5
+        val BLACK_CITADEL_RANKS = 16..20 // Rows 17..21
+        val FRONTIER_RANKS = 9..11 // Rows 10, 11, 12
+        const val MAX_SEALS = 8
+        const val BARRACKS_CLASS_COUNT = 4
+        const val MAX_MINES_PER_FACTION = 2
+
+        private val CACHE: Array<Array<Coordinate>> = Array(BOARD_SIZE) { f ->
+            Array(BOARD_SIZE) { r -> Coordinate(f, r) }
         }
 
-        fun of(file: Int, rank: Int): Coordinate {
-            return if (file in 0..10 && rank in 0..10) {
-                CACHE[file][rank]
-            } else {
-                Coordinate(file, rank)
-            }
+        operator fun invoke(file: Int, rank: Int): Coordinate {
+            return if (file in 0..MAX_INDEX && rank in 0..MAX_INDEX) CACHE[file][rank]
+            else throw IllegalArgumentException("Coordinate out of bounds (0..$MAX_INDEX): ($file, $rank)")
         }
+
+        fun of(file: Int, rank: Int): Coordinate = invoke(file, rank)
+
+        fun ofOrNull(file: Int, rank: Int): Coordinate? =
+            if (file in 0..MAX_INDEX && rank in 0..MAX_INDEX) CACHE[file][rank] else null
 
         fun fromNotation(notation: String): Coordinate? {
             if (notation.length < 2) return null
-            val f = notation[0].uppercaseChar().code - 'A'.code
-            val r = (notation.substring(1).toIntOrNull() ?: return null) - 1
-            return if (f in 0..10 && r in 0..10) CACHE[f][r] else null
+            val fileChar = notation[0].lowercaseChar()
+            val file = fileChar - 'a'
+            val rankStr = notation.substring(1)
+            val rankNum = rankStr.toIntOrNull() ?: return null
+            val rank = rankNum - 1
+            return if (file in 0..MAX_INDEX && rank in 0..MAX_INDEX) CACHE[file][rank] else null
+        }
+
+        fun allCoordinates(): List<Coordinate> = buildList(BOARD_SIZE * BOARD_SIZE) {
+            for (r in 0..MAX_INDEX) {
+                for (f in 0..MAX_INDEX) {
+                    add(CACHE[f][r])
+                }
+            }
         }
     }
 }

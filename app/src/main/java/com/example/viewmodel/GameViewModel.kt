@@ -92,7 +92,9 @@ data class GameUiState(
     val appTheme: AppTheme = AppTheme.CLASSIC_BENTO,
     val selectedBattalion: BattalionPreset = BattalionPreset.STANDARD_TOURNAMENT,
     val isTournamentMimicMode: Boolean = true,
-    val activeMercenaries: List<PieceType> = listOf(PieceType.CAVALRY, PieceType.ARTILLERY, PieceType.RANGER),
+    val activeMercenaries: List<PieceType> = GameState.DEFAULT_MERCENARIES,
+    val sapperPlantMode: Boolean = false,
+    val commanderTargetCoord: Coordinate? = null,
     val codexTargetType: PieceType? = null,
     val showAlmightyTransformDialog: Boolean = false,
     val availableAlmightyTransforms: List<PieceType?> = emptyList(),
@@ -146,7 +148,7 @@ data class GameUiState(
                 return "Resolve Mystic Bonus Move First"
             }
             if (gameState.getSeals(gameState.activeFaction) <= 0) {
-                return "No Draft Seals Remaining (0/5)"
+                return "No Draft Seals Remaining (0/${Coordinate.MAX_SEALS})"
             }
             return null
         }
@@ -278,7 +280,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             activeMercenaries = mercenaries,
+            isTournamentMimicMode = tournamentMimicMode,
             matchTimerSetting = timerSetting,
             turnTimerSetting = turnTimer,
             autoFlipOnTurn = if (gameMode == GameMode.PASS_AND_PLAY) autoFlip else false,
@@ -533,6 +538,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             activeMercenaries = mercs,
             isTournamentMimicMode = match.tournamentMimic,
             matchTimerSetting = matchTimer,
@@ -630,6 +637,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = autoValid,
             selectedDraftType = if (moveByOpponent) null else currentUi.selectedDraftType,
             validDropCoords = if (moveByOpponent) emptyList() else currentUi.validDropCoords,
+            sapperPlantMode = if (moveByOpponent) false else currentUi.sapperPlantMode,
+            commanderTargetCoord = if (moveByOpponent) null else currentUi.commanderTargetCoord,
             whiteTimeRemaining = nextWhiteClock,
             blackTimeRemaining = nextBlackClock,
             turnTimeRemaining = nextTurnClock,
@@ -905,10 +914,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(isTournamentMimicMode = !_uiState.value.isTournamentMimicMode)
     }
 
+    fun setSapperPlantMode(plantMode: Boolean) {
+        _uiState.value = _uiState.value.copy(sapperPlantMode = plantMode)
+    }
+
+    fun clearCommanderTarget() {
+        _uiState.value = _uiState.value.copy(commanderTargetCoord = null)
+    }
+
     fun selectBattalion(preset: BattalionPreset) {
         when (preset) {
             BattalionPreset.RANDOM_DRAFT -> {
-                val rolled = PieceType.getRandomMercenaries(3)
+                val rolled = PieceType.getRandomMercenaries(Coordinate.BARRACKS_CLASS_COUNT)
                 _uiState.value = _uiState.value.copy(
                     selectedBattalion = preset,
                     activeMercenaries = rolled
@@ -987,27 +1004,79 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val clickedPiece = currentState.board[coord]
         val currentSelected = _uiState.value.selectedCoord
+        val selectedPiece = currentSelected?.let { currentState.board[it] }
+        val activeCommanderTarget = _uiState.value.commanderTargetCoord
+
+        if (currentSelected != null && activeCommanderTarget != null) {
+            val commandMove = _uiState.value.validMovesForSelected.find { move ->
+                move is Move.CommandReposition &&
+                    move.targetCoord == activeCommanderTarget &&
+                    move.destinationCoord == coord
+            }
+            if (commandMove != null) {
+                executeMove(commandMove)
+                return
+            }
+            if (coord == activeCommanderTarget && clickedPiece != null && clickedPiece.faction == currentState.activeFaction) {
+                // Second tap on chosen ally switches piece selection normally
+                val validMoves = RulesEngine.getLegalMovesForPiece(currentState, coord)
+                val transforms = validMoves.filterIsInstance<Move.AlmightyTransform>().map { it.targetType }
+                _uiState.value = _uiState.value.copy(
+                    selectedCoord = coord,
+                    validMovesForSelected = validMoves,
+                    sapperPlantMode = false,
+                    commanderTargetCoord = null,
+                    showAlmightyTransformDialog = false,
+                    availableAlmightyTransforms = transforms
+                )
+                return
+            }
+            if (coord == currentSelected) {
+                _uiState.value = _uiState.value.copy(commanderTargetCoord = null)
+                return
+            }
+        }
 
         if (currentSelected != null) {
-            val matchingMove = _uiState.value.validMovesForSelected.find { move ->
-                when (move) {
-                    is Move.StandardMove -> move.to == coord
-                    is Move.CaptureMove -> move.to == coord
-                    is Move.IllusionistSwap -> move.targetCoord == coord
-                    is Move.RangerVolley -> move.targetCoord == coord
-                    is Move.ZealotBloodlust -> move.bonusCoord == coord
-                    is Move.GolemPush -> move.enemyCoord == coord
-                    is Move.DervishCleave -> move.to == coord
-                    is Move.NecromancerRaise -> move.spawnCoord == coord
-                    is Move.DragoonImpale -> move.landingCoord == coord
-                    is Move.AlmightyTransform -> false
-                    is Move.PassBonusMove -> false
-                    is Move.DropMove -> false
+            val isSapperPlant = selectedPiece?.activeType == PieceType.SAPPER && _uiState.value.sapperPlantMode
+            val matchingMove = if (isSapperPlant) {
+                _uiState.value.validMovesForSelected.find { move ->
+                    (move is Move.PlantMine && move.mineCoord == coord) ||
+                        (move is Move.DetonateMine && move.mineCoord == coord)
+                }
+            } else {
+                _uiState.value.validMovesForSelected.find { move ->
+                    when (move) {
+                        is Move.StandardMove -> move.to == coord
+                        is Move.CaptureMove -> move.to == coord
+                        is Move.IllusionistSwap -> move.targetCoord == coord
+                        is Move.RangerVolley -> move.targetCoord == coord
+                        is Move.ZealotBloodlust -> move.bonusCoord == coord
+                        is Move.GolemPush -> move.enemyCoord == coord
+                        is Move.DervishCleave -> move.to == coord
+                        is Move.NecromancerRaise -> move.spawnCoord == coord
+                        is Move.DragoonImpale -> move.landingCoord == coord
+                        is Move.DetonateMine -> move.mineCoord == coord
+                        is Move.TrebuchetBombard -> move.targetZoneCoords.contains(coord)
+                        is Move.PlantMine,
+                        is Move.CommandReposition,
+                        is Move.AlmightyTransform,
+                        is Move.PassBonusMove,
+                        is Move.DropMove -> false
+                    }
                 }
             }
 
             if (matchingMove != null) {
                 executeMove(matchingMove)
+                return
+            }
+
+            // Commander Command Step ally selection (first tap enters Command Step targeting)
+            if (selectedPiece?.activeType == PieceType.COMMANDER &&
+                _uiState.value.validMovesForSelected.any { it is Move.CommandReposition && it.targetCoord == coord }
+            ) {
+                _uiState.value = _uiState.value.copy(commanderTargetCoord = coord)
                 return
             }
         }
@@ -1019,6 +1088,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.value = _uiState.value.copy(
                     selectedCoord = bonusCoord,
                     validMovesForSelected = validMoves,
+                    sapperPlantMode = false,
+                    commanderTargetCoord = null,
                     showAlmightyTransformDialog = false,
                     availableAlmightyTransforms = emptyList()
                 )
@@ -1034,6 +1105,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(
                 selectedCoord = coord,
                 validMovesForSelected = validMoves,
+                sapperPlantMode = false,
+                commanderTargetCoord = null,
                 showAlmightyTransformDialog = shouldOpenTransform,
                 availableAlmightyTransforms = transforms
             )
@@ -1041,6 +1114,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(
                 selectedCoord = null,
                 validMovesForSelected = emptyList(),
+                sapperPlantMode = false,
+                commanderTargetCoord = null,
                 showAlmightyTransformDialog = false,
                 availableAlmightyTransforms = emptyList()
             )
@@ -1099,7 +1174,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             selectedDraftType = type,
             validDropCoords = validDrops,
             selectedCoord = null,
-            validMovesForSelected = emptyList()
+            validMovesForSelected = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null
         )
     }
 
@@ -1127,7 +1204,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             is Move.IllusionistSwap, is Move.RangerVolley, is Move.GolemPush,
             is Move.DervishCleave, is Move.NecromancerRaise, is Move.DragoonImpale,
-            is Move.ZealotBloodlust -> SoundManager.playSpecialAbility()
+            is Move.ZealotBloodlust, is Move.PlantMine, is Move.DetonateMine,
+            is Move.CommandReposition, is Move.TrebuchetBombard -> SoundManager.playSpecialAbility()
             else -> SoundManager.playUnitPlacement()
         }
 
@@ -1167,6 +1245,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = autoValidMoves,
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             lastAiCommentary = aiCommentary,
             lastAiResult = aiResult,
             isBoardFlipped = if (shouldFlip) nextState.activeFaction == Faction.BLACK else _uiState.value.isBoardFlipped,
@@ -1312,6 +1392,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             undoStack = newStack,
             showEndDialog = false,
             isAiThinking = false,
@@ -1541,6 +1623,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             activeMercenaries = restoredState.activeMercenaries,
             undoStack = emptyList()
         )
@@ -1560,6 +1644,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 validMovesForSelected = emptyList(),
                 selectedDraftType = null,
                 validDropCoords = emptyList(),
+                sapperPlantMode = false,
+                commanderTargetCoord = null,
                 activeMercenaries = restoredState.activeMercenaries,
                 undoStack = emptyList()
             )
@@ -1586,6 +1672,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             validMovesForSelected = emptyList(),
             selectedDraftType = null,
             validDropCoords = emptyList(),
+            sapperPlantMode = false,
+            commanderTargetCoord = null,
             activeMercenaries = restoredState.activeMercenaries,
             undoStack = emptyList(),
             onlineMatch = null,

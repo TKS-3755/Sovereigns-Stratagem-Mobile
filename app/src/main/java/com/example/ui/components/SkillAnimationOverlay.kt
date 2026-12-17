@@ -52,19 +52,21 @@ fun SkillAnimationOverlay(
     if (progress >= 1f && pulse >= 1f) return
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val cellWidth = size.width / 11f
-        val cellHeight = size.height / 11f
+        val boardDiv = Coordinate.BOARD_SIZE.toFloat()
+        val maxIdx = Coordinate.MAX_INDEX
+        val cellWidth = size.width / boardDiv
+        val cellHeight = size.height / boardDiv
 
         fun getCenter(coord: Coordinate): Offset {
             val cx = if (isFlipped) {
-                ((10 - coord.file) + 0.5f) * cellWidth
+                ((maxIdx - coord.file) + 0.5f) * cellWidth
             } else {
                 (coord.file + 0.5f) * cellWidth
             }
             val cy = if (isFlipped) {
                 (coord.rank + 0.5f) * cellHeight
             } else {
-                ((10 - coord.rank) + 0.5f) * cellHeight
+                ((maxIdx - coord.rank) + 0.5f) * cellHeight
             }
             return Offset(cx, cy)
         }
@@ -158,6 +160,40 @@ fun SkillAnimationOverlay(
                 drawAlmightyMorphFX(
                     pos = getCenter(lastMove.coord),
                     isRevert = lastMove.targetType == null,
+                    progress = progress,
+                    cellSize = cellWidth
+                )
+            }
+            is Move.PlantMine -> {
+                drawSummoningBeaconFX(
+                    target = getCenter(lastMove.mineCoord),
+                    progress = progress,
+                    cellSize = cellWidth
+                )
+            }
+            is Move.DetonateMine -> {
+                drawDervishWhirlwindFX(
+                    center = getCenter(lastMove.mineCoord),
+                    cleavedTargets = lastMove.detonatedPieces.map { getCenter(it.first) },
+                    progress = progress,
+                    cellSize = cellWidth
+                )
+            }
+            is Move.CommandReposition -> {
+                drawStandardMoveTrail(
+                    from = getCenter(lastMove.targetCoord),
+                    to = getCenter(lastMove.destinationCoord),
+                    progress = progress,
+                    isWhite = lastMove.faction == Faction.WHITE,
+                    cellSize = cellWidth
+                )
+            }
+            is Move.TrebuchetBombard -> {
+                val targetCenter = lastMove.targetZoneCoords.firstOrNull()?.let { getCenter(it) }
+                    ?: getCenter(lastMove.trebuchetCoord)
+                drawCaptureStrikeFX(
+                    from = getCenter(lastMove.trebuchetCoord),
+                    to = targetCenter,
                     progress = progress,
                     cellSize = cellWidth
                 )

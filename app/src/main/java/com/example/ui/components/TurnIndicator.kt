@@ -298,7 +298,7 @@ fun TurnIndicator(
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
-                                        text = "$activeSeals/5 SEALS",
+                                        text = "$activeSeals/${Coordinate.MAX_SEALS} SEALS",
                                         fontSize = 8.sp,
                                         fontWeight = FontWeight.Black,
                                         color = if (hasSeals) textColor else subTextColor

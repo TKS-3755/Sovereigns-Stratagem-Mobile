@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.model.Coordinate
 import com.example.model.PieceType
 import com.example.ui.components.getPieceIcon
 import com.example.ui.theme.*
@@ -37,7 +38,9 @@ fun BarracksSetupDialog(
     onOpenMercenaryRoster: (PieceType?) -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    var selectedMercenaries by remember { mutableStateOf(initialSelection.toSet()) }
+    val requiredCount = Coordinate.BARRACKS_CLASS_COUNT
+    var selectedMercenaries by remember { mutableStateOf(initialSelection.take(requiredCount).toSet()) }
+    val allMercenaries = remember { PieceType.getAllMercenaries() }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -68,7 +71,7 @@ fun BarracksSetupDialog(
                             color = BentoPrimary
                         )
                         Text(
-                            text = "Select exactly 3 Mercenaries (${selectedMercenaries.size}/3)",
+                            text = "Select exactly $requiredCount Mercenaries (${selectedMercenaries.size}/$requiredCount)",
                             fontSize = 11.sp,
                             color = BentoTextSecondary
                         )
@@ -85,21 +88,21 @@ fun BarracksSetupDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Quick Action Buttons Row: Roll Random & View 15 Mercenary Stats
+                // Quick Action Buttons Row: Roll Random & View 17+1 Mercenary Stats
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
                         onClick = {
-                            selectedMercenaries = PieceType.getRandomMercenaries(3).toSet()
+                            selectedMercenaries = PieceType.getRandomMercenaries(requiredCount).toSet()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = BentoPrimaryContainer),
                         shape = RoundedCornerShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("button_random_draft")
                     ) {
                         Icon(
@@ -110,7 +113,7 @@ fun BarracksSetupDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Roll Random 3",
+                            text = "Roll Random $requiredCount",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = BentoPrimaryDark
@@ -125,7 +128,7 @@ fun BarracksSetupDialog(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1.15f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("button_open_roster_setup")
                     ) {
                         Icon(
@@ -136,7 +139,7 @@ fun BarracksSetupDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "15 Units & Stats",
+                            text = "17+1 Units & Stats",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = BentoPrimary
@@ -146,19 +149,20 @@ fun BarracksSetupDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Grid of 15 Mercenaries
+                // Grid of 18 Mercenaries
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(PieceType.ALL_MERCENARIES) { type ->
+                    items(allMercenaries) { type ->
                         val isSelected = selectedMercenaries.contains(type)
-                        val canSelect = isSelected || selectedMercenaries.size < 3
+                        val canSelect = isSelected || selectedMercenaries.size < requiredCount
 
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 72.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(if (isSelected) BentoPrimary else BentoSurfaceVariant)
                                 .border(
@@ -170,7 +174,7 @@ fun BarracksSetupDialog(
                                     selectedMercenaries = if (isSelected) {
                                         selectedMercenaries - type
                                     } else {
-                                        if (selectedMercenaries.size < 3) selectedMercenaries + type else selectedMercenaries
+                                        if (selectedMercenaries.size < requiredCount) selectedMercenaries + type else selectedMercenaries
                                     }
                                 }
                                 .padding(8.dp),
@@ -215,17 +219,20 @@ fun BarracksSetupDialog(
                 // Confirm button
                 Button(
                     onClick = {
-                        if (selectedMercenaries.size == 3) {
+                        if (selectedMercenaries.size == requiredCount) {
                             onConfirm(selectedMercenaries.toList())
                         }
                     },
-                    enabled = selectedMercenaries.size == 3,
+                    enabled = selectedMercenaries.size == requiredCount,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BentoPrimary,
                         disabledContainerColor = BentoBorderLight
                     ),
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("button_confirm_draft")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("button_confirm_draft")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

@@ -131,13 +131,7 @@ class FirebaseMctsService(
     }
 
     fun computeStateHash(state: GameState): String {
-        val raw = StringBuilder()
-        raw.append(state.activeFaction.name).append(";")
-        raw.append(state.whiteSeals).append(",").append(state.blackSeals).append(";")
-        state.board.entries.sortedWith(compareBy({ it.key.file }, { it.key.rank })).forEach { (coord, piece) ->
-            raw.append(coord.notation).append(":").append(piece.faction.name.first()).append(piece.activeType.code).append(";")
-        }
-        val bytes = MessageDigest.getInstance("SHA-256").digest(raw.toString().toByteArray())
+        val bytes = MessageDigest.getInstance("SHA-256").digest(state.toPositionKey().toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }.take(24)
     }
 

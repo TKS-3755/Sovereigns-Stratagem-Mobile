@@ -72,6 +72,8 @@ fun GameScreen(
     onCancelWaitingRoom: () -> Unit = {},
     onOfferOrAcceptOnlineRematch: () -> Unit = {},
     onBackToOnlineLobby: () -> Unit = {},
+    onSetSapperPlantMode: (Boolean) -> Unit = {},
+    onClearCommanderTarget: () -> Unit = {},
     onMainMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -129,6 +131,14 @@ fun GameScreen(
                     isAiThinking = uiState.isAiThinking,
                     isGameOver = uiState.gameState.isGameOver,
                     onChangeTurnTimer = onSetTurnTimer,
+                    modifier = Modifier.padding(vertical = 1.dp)
+                )
+            }
+
+            // Deterministic Zero-RNG Frontier River Tide Timeline & Mines HUD
+            if (!uiState.gameState.isGameOver) {
+                FrontierTideHud(
+                    state = uiState.gameState,
                     modifier = Modifier.padding(vertical = 1.dp)
                 )
             }
@@ -508,7 +518,115 @@ fun GameScreen(
                 }
             }
 
-            // The Bento 11x11 Board View
+            // Sapper Tactical Banner (Move / Plant Mine toggle + Detonate guidance)
+            if (selectedPiece != null &&
+                selectedPiece.activeType == PieceType.SAPPER &&
+                selectedPiece.faction == uiState.gameState.activeFaction &&
+                !uiState.isAiThinking &&
+                !uiState.gameState.isGameOver
+            ) {
+                val plantMovesCount = uiState.validMovesForSelected.count { it is com.example.model.Move.PlantMine }
+                val detonateMovesCount = uiState.validMovesForSelected.count { it is com.example.model.Move.DetonateMine }
+                val friendlyMinesCount = uiState.gameState.friendlyMines(uiState.gameState.activeFaction).size
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFFF3E0))
+                        .border(1.dp, Color(0xFFFF6D00).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (uiState.sapperPlantMode) {
+                                "PLANT MINE ($friendlyMinesCount/2): Tap orange square"
+                            } else if (detonateMovesCount > 0) {
+                                "SAPPER: Move, or tap friendly mine to Detonate"
+                            } else {
+                                "SAPPER: 1-Step Move/Strike or Plant Mine ($friendlyMinesCount/2)"
+                            },
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE65100)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { onSetSapperPlantMode(false) },
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.minimumInteractiveComponentSize().testTag("button_sapper_move_mode")
+                        ) {
+                            Text(
+                                text = "Move",
+                                fontSize = 9.sp,
+                                fontWeight = if (!uiState.sapperPlantMode) FontWeight.Black else FontWeight.Medium,
+                                color = if (!uiState.sapperPlantMode) BentoPrimaryDark else BentoTextSecondary
+                            )
+                        }
+                        if (plantMovesCount > 0) {
+                            Button(
+                                onClick = { onSetSapperPlantMode(!uiState.sapperPlantMode) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (uiState.sapperPlantMode) Color(0xFFE65100) else Color(0xFFFF8F00)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("button_sapper_plant_mode")
+                            ) {
+                                Text("Plant Mine", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Commander Tactical Banner (Brace Aura + 2-tap Command Step)
+            if (selectedPiece != null &&
+                selectedPiece.activeType == PieceType.COMMANDER &&
+                selectedPiece.faction == uiState.gameState.activeFaction &&
+                !uiState.isAiThinking &&
+                !uiState.gameState.isGameOver
+            ) {
+                val hasCommandSteps = uiState.validMovesForSelected.any { it is com.example.model.Move.CommandReposition }
+                val targetCoord = uiState.commanderTargetCoord
+                if (hasCommandSteps || targetCoord != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFE0F2F1))
+                            .border(1.dp, Color(0xFF00897B).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (targetCoord != null) {
+                                "COMMAND STEP (${targetCoord.notation}): Tap cyan dot, or tap ally again to select"
+                            } else {
+                                "COMMANDER (3×3 Brace Aura): Tap teal-ringed ally for Command Step"
+                            },
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF004D40),
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (targetCoord != null) {
+                            TextButton(
+                                onClick = onClearCommanderTarget,
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("button_cancel_commander_step")
+                            ) {
+                                Text("Cancel", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFF00695C))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The Bento 21x21 Board View
             BoardView(
                 state = uiState.gameState,
                 selectedCoord = uiState.selectedCoord,
@@ -518,6 +636,8 @@ fun GameScreen(
                 onSquareClicked = onSquareClicked,
                 onDraftTargetClicked = onDraftTargetClicked,
                 isFlipped = uiState.isBoardFlipped,
+                sapperPlantMode = uiState.sapperPlantMode,
+                commanderTargetCoord = uiState.commanderTargetCoord,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .padding(vertical = 2.dp)

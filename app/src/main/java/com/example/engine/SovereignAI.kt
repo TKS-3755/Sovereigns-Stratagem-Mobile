@@ -32,20 +32,13 @@ private class SearchTimeoutException : RuntimeException()
 
 /**
  * Sovereign AI - Mobile-Optimized Minimax (Negamax) Alpha-Beta Engine
- * Features:
- * - Iterative Deepening Negamax with Alpha-Beta Pruning
- * - Exact Triangular Principal Variation (PV) Tracking without state-aliasing caches
- * - Sharp Move Ordering: Previous-Iteration Best Move, Sovereign Mate, MVV-LVA Captures, Killers, Promotions, Cloud Opening Priors
- * - Bounded Quiescence Capture Search to prevent horizon blunders
- * - Signed Centipawn Evaluation with Sovereign Mating-Net & Inquisitor Silence Heuristics
- * - Non-blocking execution on Dispatchers.Default with strict mobile time budget (<450ms)
- * - Firebase Collective Book move-ordering integration
+ * Tuned for the 21x21 Battlefield, Sapper Mines, Commander Brace Aura, and Frontier Tides.
  */
 object SovereignAI {
 
     private const val MATE_SCORE = 1_000_000
     private const val INF = 2_000_000
-    private const val DEFAULT_MAX_DEPTH = 4
+    private const val DEFAULT_MAX_DEPTH = 3
     private const val MAX_TIME_BUDGET_MS = 450L
     private const val QUIESCENCE_MAX_PLY = 2
     private const val MAX_KILLER_PLY = 16
@@ -97,7 +90,6 @@ object SovereignAI {
         val startTime = System.currentTimeMillis()
         val deadline = startTime + timeBudgetMs.coerceAtLeast(100L)
 
-        // Query Firestore/Room Collective Opening Book for learned priors
         val cloudPrior = mctsService?.getPriorsForState(state)
         val cloudMovePriors: Map<String, Double> = cloudPrior?.movePriors ?: emptyMap()
         val cloudVisits = cloudPrior?.totalVisits ?: 0L
@@ -116,12 +108,11 @@ object SovereignAI {
         var bestOrderedRootScores: List<Pair<Move, Int>> = emptyList()
         var bestCompletedPvLine: List<String> = emptyList()
 
-        // Helper for timeout checks (depth 1 always finishes for guaranteed valid evaluation)
         var currentDepthLimit = 1
         var nodesInIteration = 0
 
         fun checkDeadline() {
-            if (currentDepthLimit > 1 && (nodesInIteration and 127) == 0) {
+            if (currentDepthLimit > 1 && (nodesInIteration and 63) == 0) {
                 if (System.currentTimeMillis() >= deadline) {
                     throw SearchTimeoutException()
                 }
@@ -233,15 +224,22 @@ object SovereignAI {
                 return if (inCheck) -(MATE_SCORE - ply) else 0
             }
 
-            val orderedMoves = rawMoves.sortedByDescending { move ->
-                scoreMoveForOrdering(nodeState, move, null, ply, killerMoves, emptyMap(), 0L)
+            val scoredMoves = rawMoves.map { move ->
+                move to scoreMoveForOrdering(nodeState, move, null, ply, killerMoves, emptyMap(), 0L)
+            }
+            val orderedMoves = if (scoredMoves.size <= 48) {
+                scoredMoves.sortedByDescending { it.second }.map { it.first }
+            } else {
+                val (drops, nonDrops) = scoredMoves.partition { it.first is Move.DropMove }
+                val topNonDrops = nonDrops.sortedByDescending { it.second }.take(36)
+                val topDrops = drops.sortedByDescending { it.second }.take(12)
+                (topNonDrops + topDrops).sortedByDescending { it.second }.map { it.first }
             }
 
             var alpha = alphaIn
             var bestScore = -INF
 
             for (move in orderedMoves) {
-                // Instant Sovereign capture shortcut
                 if (isImmediateSovereignCapture(nodeState, move)) {
                     val mateScore = MATE_SCORE - (ply + 1)
                     if (ply + 1 < MAX_PV_PLY) pvLength[ply + 1] = ply + 1
@@ -276,7 +274,6 @@ object SovereignAI {
             return bestScore
         }
 
-        // Iterative Deepening Loop
         for (depth in 1..adaptiveTargetDepth) {
             if (depth > 1 && System.currentTimeMillis() >= deadline) break
             currentDepthLimit = depth
@@ -321,7 +318,6 @@ object SovereignAI {
                     }
                 }
 
-                // Put the true alpha-improving bestRootMove first; sort remaining candidates by score & cloud prior
                 val chosenBest = bestRootMove
                 val sortedScores = if (chosenBest != null) {
                     val bestEntry = currentRootScores.firstOrNull { it.first.notation == chosenBest.notation }
@@ -345,13 +341,11 @@ object SovereignAI {
                     val pvCount = pvLength[0].coerceAtMost(4)
                     bestCompletedPvLine = (0 until pvCount).mapNotNull { pvTable[0][it] }
 
-                    // Stop early if forced mate found at top
                     if (sortedScores.first().second >= MATE_SCORE - 50) {
                         break
                     }
                 }
             } catch (_: SearchTimeoutException) {
-                // Keep bestOrderedRootScores from previous completed iteration
                 break
             }
         }
@@ -403,16 +397,13 @@ object SovereignAI {
         )
     }
 
-    /**
-     * Determines target iterative deepening ply budget based on board branching complexity.
-     */
     private fun calculateAdaptiveDepth(state: GameState, legalMoveCount: Int): Int {
         val activeSov = state.getSovereignCoord(state.activeFaction)
         val inCheck = activeSov != null && RulesEngine.isSquareAttacked(state, activeSov, state.activeFaction.opponent)
         return when {
-            legalMoveCount <= 16 -> 4
+            legalMoveCount <= 18 -> 4
             inCheck -> 4
-            state.board.size <= 12 -> 4
+            state.board.size <= 14 -> 4
             else -> DEFAULT_MAX_DEPTH
         }
     }
@@ -436,6 +427,7 @@ object SovereignAI {
             is Move.DragoonImpale,
             is Move.DervishCleave,
             is Move.ZealotBloodlust -> true
+            is Move.DetonateMine -> move.detonatedPieces.isNotEmpty()
             is Move.GolemPush -> move.isCrushCapture
             else -> false
         }
@@ -476,27 +468,47 @@ object SovereignAI {
                 val bonusVal = move.bonusVictim?.activeType?.aiValue ?: 0
                 score += 110_000 + (move.capturedPiece.activeType.aiValue + bonusVal) * 10
             }
+            is Move.DetonateMine -> {
+                if (move.detonatedPieces.isNotEmpty()) {
+                    score += 108_000 + move.detonatedPieces.sumOf { it.second.activeType.aiValue } * 10
+                } else {
+                    score -= 5_000
+                }
+            }
             is Move.GolemPush -> {
                 val enemyVal = state.board[move.enemyCoord]?.activeType?.aiValue ?: 100
                 score += if (move.isCrushCapture) 108_000 + enemyVal * 10 else 14_000
             }
             is Move.StandardMove -> {
                 if (move.isPromotion) score += 80_000
-                if (move.to.file in 3..7 && move.to.rank in 3..7) score += 2_500
+                if (move.to.file in 6..14 && move.to.rank in 6..14) score += 2_500
+                if (move.to.isFrontier) score += 1_500
                 if (move.piece.type == PieceType.INQUISITOR) {
-                    val rankAdv = if (move.piece.faction == Faction.WHITE) move.to.rank else (10 - move.to.rank)
-                    if (rankAdv >= 5) score += 3_500
+                    val rankAdv = if (move.piece.faction == Faction.WHITE) move.to.rank else (Coordinate.MAX_INDEX - move.to.rank)
+                    if (rankAdv >= Coordinate.FRONTIER_RANKS.first) score += 3_500
+                }
+                // Defusing an enemy mine with a Sapper is high value
+                val mineAtTo = state.getMineAt(move.to)
+                if (mineAtTo != null && mineAtTo.faction != move.faction) {
+                    score += if (move.piece.activeType == PieceType.SAPPER) 16_000 else -15_000
                 }
             }
             is Move.DropMove -> {
-                score += 12_000 + (move.pieceType.aiValue / 2)
-                if (move.to.isCitadel(move.faction)) score += 3_000
-                if (move.pieceType == PieceType.ASSASSIN && move.to.rank == 5) score += 4_000
+                score += 2_200 + (move.pieceType.aiValue / 4)
+                if (move.to.isCitadel(move.faction)) score += 600
+                if (move.to.isFrontier) score += 1_200
+            }
+            is Move.PlantMine -> {
+                score += 14_500 + if (move.mineCoord.isFrontier) 3_500 else 0
+            }
+            is Move.CommandReposition -> {
+                score += 13_500 + if (move.destinationCoord.isFrontier) 2_500 else 0
             }
             is Move.IllusionistSwap -> score += 15_000
             is Move.NecromancerRaise -> score += 18_000
             is Move.AlmightyTransform -> score += 9_000
             is Move.PassBonusMove -> score += 100
+            is Move.TrebuchetBombard -> score += 105_000
         }
 
         if (ply in 0 until MAX_KILLER_PLY) {
@@ -525,32 +537,42 @@ object SovereignAI {
         if (state.isDraw) return 0
 
         var score = 0.0
+        val tideStatus = state.currentTideStatus
+        val isNerfTide = tideStatus.enabled && tideStatus.phase.isNerf
 
         for ((coord, piece) in state.board) {
             val baseVal = piece.activeType.aiValue.toDouble()
             var positionalVal = 0.0
 
-            // Rank advancement toward enemy citadel
-            val rankAdvancement = if (piece.faction == Faction.WHITE) coord.rank else (10 - coord.rank)
-            positionalVal += rankAdvancement * 7.5
+            val rankAdvancement = if (piece.faction == Faction.WHITE) coord.rank else (Coordinate.MAX_INDEX - coord.rank)
+            positionalVal += rankAdvancement * 4.5
 
-            // Central territory control (Files D-H, Ranks 4-8)
-            if (coord.file in 3..7 && coord.rank in 3..7) {
-                positionalVal += 22.0
+            // Central 9x9 territory & Frontier Rows 10–12 control
+            if (coord.file in 6..14 && coord.rank in 6..14) {
+                positionalVal += 18.0
+            }
+            if (coord.isFrontier) {
+                positionalVal += 24.0
             }
 
-            // Veteran promotion bonus
             if (piece.activeType == PieceType.VETERAN) {
-                positionalVal += 130.0
+                positionalVal += 120.0
             }
 
-            // Inquisitor Silence Aura reward
             if (piece.activeType == PieceType.INQUISITOR) {
                 val silencedValue = countSilencedEnemyValue(state, coord, piece.faction)
                 positionalVal += silencedValue * 0.35
             }
 
-            // Crystallized/Condemned tempo penalty
+            // Commander 3x3 Brace Aura value (scales higher during River Nerf Tides)
+            if (piece.activeType == PieceType.COMMANDER && !state.condemnedPieceIds.contains(piece.id)) {
+                val bracedAllies = state.board.count { (ac, ap) ->
+                    ac != coord && ap.faction == piece.faction && ac.chebyshevDistanceTo(coord) <= 1
+                }
+                val perAllyBonus = if (isNerfTide) 35.0 else 20.0
+                positionalVal += bracedAllies * perAllyBonus
+            }
+
             if (piece.isStationary || state.condemnedPieceIds.contains(piece.id)) {
                 positionalVal -= 35.0
             }
@@ -563,37 +585,34 @@ object SovereignAI {
             }
         }
 
-        // Sovereign escape routes and mating net constriction
+        // Sapper Frontier Mines control
+        for (mine in state.activeMines) {
+            val mineVal = 45.0 + if (mine.coord.isFrontier) 35.0 else 0.0
+            if (mine.faction == Faction.WHITE) score += mineVal else score -= mineVal
+        }
+
         val whiteSov = state.getSovereignCoord(Faction.WHITE)
         val blackSov = state.getSovereignCoord(Faction.BLACK)
 
         if (blackSov != null) {
             val blackEscapes = calculateSovereignSafeEscapes(state, Faction.BLACK)
             score += (8 - blackEscapes) * 32.0
-            if (blackEscapes <= 1) {
-                score += 160.0
-            }
-            if (RulesEngine.isSquareAttacked(state, blackSov, Faction.WHITE)) {
-                score += 190.0
-            }
-            score += (blackSov.distanceTo(Coordinate.of(5, 10))) * 14.0
+            if (blackEscapes <= 1) score += 160.0
+            if (RulesEngine.isSquareAttacked(state, blackSov, Faction.WHITE)) score += 190.0
+            score += (blackSov.distanceTo(Coordinate.of(10, 20))) * 12.0
         }
 
         if (whiteSov != null) {
             val whiteEscapes = calculateSovereignSafeEscapes(state, Faction.WHITE)
             score -= (8 - whiteEscapes) * 32.0
-            if (whiteEscapes <= 1) {
-                score -= 190.0
-            }
-            if (RulesEngine.isSquareAttacked(state, whiteSov, Faction.BLACK)) {
-                score -= 220.0
-            }
-            score -= (whiteSov.distanceTo(Coordinate.of(5, 0))) * 14.0
+            if (whiteEscapes <= 1) score -= 190.0
+            if (RulesEngine.isSquareAttacked(state, whiteSov, Faction.BLACK)) score -= 220.0
+            score -= (whiteSov.distanceTo(Coordinate.of(10, 0))) * 12.0
         }
 
-        // Treasury seal reserve scoring: each seal represents latent mercenary value when pool is non-empty
+        // Treasury seal reserve scoring
         val hasBarracksStock = state.barracksPool.values.any { it > 0 }
-        val sealValue = if (hasBarracksStock) 320.0 else 0.0
+        val sealValue = if (hasBarracksStock) 280.0 else 0.0
         score += (state.whiteSeals - state.blackSeals) * sealValue
 
         return score.toInt()
@@ -615,9 +634,6 @@ object SovereignAI {
         }
     }
 
-    /**
-     * Counts the number of safe legal escape squares for a Sovereign inside its Citadel.
-     */
     private fun calculateSovereignSafeEscapes(state: GameState, faction: Faction): Int {
         val sovCoord = state.getSovereignCoord(faction) ?: return 0
         var safeEscapes = 0
@@ -625,16 +641,12 @@ object SovereignAI {
         for (df in -1..1) {
             for (dr in -1..1) {
                 if (df == 0 && dr == 0) continue
-                val nf = sovCoord.file + df
-                val nr = sovCoord.rank + dr
-                if (nf in 0..10 && nr in 0..10) {
-                    val to = Coordinate(nf, nr)
-                    if (to.isCitadel(faction)) {
-                        val occ = state.board[to]
-                        if (occ == null || occ.faction != faction) {
-                            if (!RulesEngine.isSquareAttacked(state, to, opponent)) {
-                                safeEscapes++
-                            }
+                val to = sovCoord.offset(df, dr) ?: continue
+                if (to.isCitadel(faction)) {
+                    val occ = state.board[to]
+                    if (occ == null || occ.faction != faction) {
+                        if (!RulesEngine.isSquareAttacked(state, to, opponent)) {
+                            safeEscapes++
                         }
                     }
                 }
@@ -643,22 +655,16 @@ object SovereignAI {
         return safeEscapes
     }
 
-    /**
-     * Computes the cumulative combat value of enemy units currently silenced by an Inquisitor.
-     */
     private fun countSilencedEnemyValue(state: GameState, inqCoord: Coordinate, inqFaction: Faction): Double {
         var value = 0.0
         val opponent = inqFaction.opponent
         for (df in -1..1) {
             for (dr in -1..1) {
                 if (df == 0 && dr == 0) continue
-                val nf = inqCoord.file + df
-                val nr = inqCoord.rank + dr
-                if (nf in 0..10 && nr in 0..10) {
-                    val p = state.board[Coordinate(nf, nr)]
-                    if (p != null && p.faction == opponent) {
-                        value += p.activeType.aiValue
-                    }
+                val adj = inqCoord.offset(df, dr) ?: continue
+                val p = state.board[adj]
+                if (p != null && p.faction == opponent) {
+                    value += p.activeType.aiValue
                 }
             }
         }
@@ -690,6 +696,10 @@ object SovereignAI {
             is Move.NecromancerRaise -> "Necromancer Raising Vanguard at ${move.spawnCoord.notation}"
             is Move.AlmightyTransform -> "Almighty Shapeshift to ${move.targetType?.displayName ?: "Base Form"} on ${move.coord.notation}"
             is Move.PassBonusMove -> "Passing Mystic bonus move at ${move.coord.notation}"
+            is Move.PlantMine -> "Sapper planting mine at ${move.mineCoord.notation}"
+            is Move.DetonateMine -> "Sapper detonating mine at ${move.mineCoord.notation}"
+            is Move.CommandReposition -> "Commander shifting ${move.targetPiece.type.displayName} to ${move.destinationCoord.notation}"
+            is Move.TrebuchetBombard -> "Trebuchet bombarding ${move.targetZoneCoords.firstOrNull()?.notation ?: ""}"
             is Move.StandardMove -> "Advancing ${move.piece.type.displayName} ${move.from.notation} → ${move.to.notation}"
         }
 

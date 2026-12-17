@@ -30,24 +30,29 @@ class GameLogTest {
 
     @Test
     fun `capture moves log capture event with promoted info`() {
-        // Set up White Pikeman at (5, 9) about to move into back rank (5, 10) to capture and promote
+        // Set up White Pikeman at (10, 19) (k20) about to move to back rank (10, 20) (k21) to capture and promote
         val whitePikeman = Piece("wp1", PieceType.PIKEMAN, Faction.WHITE)
         val blackSentinel = Piece("bs1", PieceType.SENTINEL, Faction.BLACK)
         val testBoard = mapOf(
-            Coordinate(5, 9) to whitePikeman,
-            Coordinate(5, 10) to blackSentinel,
-            Coordinate(5, 0) to Piece("ws", PieceType.SOVEREIGN, Faction.WHITE),
-            Coordinate(0, 10) to Piece("bs", PieceType.SOVEREIGN, Faction.BLACK)
+            Coordinate(10, 19) to whitePikeman,
+            Coordinate(10, 20) to blackSentinel,
+            Coordinate(10, 0) to Piece("ws", PieceType.SOVEREIGN, Faction.WHITE),
+            Coordinate(8, 20) to Piece("bs", PieceType.SOVEREIGN, Faction.BLACK)
         )
         val state = GameState(
             board = testBoard,
             activeFaction = Faction.WHITE,
-            barracksPool = mapOf(PieceType.CAVALRY to 4, PieceType.ARTILLERY to 4, PieceType.RANGER to 4)
+            barracksPool = mapOf(
+                PieceType.CAVALRY to 4,
+                PieceType.ARTILLERY to 4,
+                PieceType.RANGER to 4,
+                PieceType.COMMANDER to 4
+            )
         )
 
         val captureMove = Move.CaptureMove(
-            from = Coordinate(5, 9),
-            to = Coordinate(5, 10),
+            from = Coordinate(10, 19),
+            to = Coordinate(10, 20),
             piece = whitePikeman,
             capturedPiece = blackSentinel,
             isPromotion = true

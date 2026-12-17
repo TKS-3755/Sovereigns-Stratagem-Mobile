@@ -1,251 +1,320 @@
 package com.example.model
 
+/**
+ * Defines all 22 unique unit types across the Official 21x21 Expansion:
+ * 4 Base Army Units + 17 Standard Tournament Barracks Mercenaries + 1 Shapeshifter (The Mimic / All Mighty).
+ */
 enum class PieceType(
     val code: Char,
-    val unitName: String,
+    val displayName: String,
     val subtitle: String,
+    val shortName: String,
     val isMercenary: Boolean,
+    val aiValue: Int,
     val description: String,
     val movementRules: String,
     val abilityDescription: String,
-    val strategicTip: String,
-    val aiValue: Int
+    val strategicTip: String
 ) {
-    // Base Units (Always in Play)
+    // Base Army Units (4)
     SOVEREIGN(
-        code = 'L',
-        unitName = "Sovereign",
-        subtitle = "The Monarch (Lord)",
+        code = 'M',
+        displayName = "Sovereign",
+        subtitle = "Supreme Monarch",
+        shortName = "Sov",
         isMercenary = false,
-        description = "The supreme leader of the realm. Its loss spells instant defeat.",
-        movementRules = "Moves 1 square in any direction (orthogonal or diagonal). Must never leave the 3x3 Citadel.",
-        abilityDescription = "Royal Decree: Cannot step outside the Citadel. All threats must be neutralized immediately. If in check with no escape, ends in Checkmate. Stalemate if no legal moves and not in check. Inquisitor Regicide if an Inquisitor enters the Citadel adjacent.",
-        strategicTip = "Keep guard sentinels close and draft protectors adjacent to your Sovereign when breached.",
-        aiValue = 10000
+        aiValue = 20000,
+        description = "The supreme ruler of your realm. Defend the Sovereign at all costs inside the 5x5 Citadel.",
+        movementRules = "Moves and captures 1 square in any direction (orthogonal or diagonal).",
+        abilityDescription = "Royal Sanctuary: Strictly confined inside your 5x5 Citadel (I1–M5 for White, I17–M21 for Black).",
+        strategicTip = "Keep escape squares open inside your 5x5 Citadel and guard against Regicide from encroaching Inquisitors."
     ),
     SENTINEL(
-        code = 'P',
-        unitName = "Sentinel",
-        subtitle = "The Homeland Guard (Protector)",
+        code = 'E',
+        displayName = "Sentinel",
+        subtitle = "Citadel Warden",
+        shortName = "Snt",
         isMercenary = false,
-        description = "Sworn defenders dedicated to homeland preservation.",
-        movementRules = "Moves 1 to 2 squares diagonally and orthogonally. Jumps over intervening pieces.",
-        abilityDescription = "Oath of Defense: Sworn to homeland defense; may never step onto the Frontier (Row 6) or cross into enemy territory, nor can it be pushed onto/past the Frontier by a Golem. Cannot transpose with an Illusionist if the Illusionist is on or beyond the Frontier.",
-        strategicTip = "Excellent early-game jumping guards to interdict rushing flankers within home territory.",
-        aiValue = 350
+        aiValue = 250,
+        description = "Stalwart royal guardian defending the approaches to your Citadel.",
+        movementRules = "Moves and captures 1 or 2 squares orthogonally or diagonally (cannot jump).",
+        abilityDescription = "Loyal Warden: Strictly restricted to Home Territory (behind Frontier Rows 10–12).",
+        strategicTip = "Guard flanks and block Chariot/Dragoon corridors before invaders cross the Frontier River."
     ),
     PIKEMAN(
-        code = 'F',
-        unitName = "Pikeman",
-        subtitle = "The Vanguard (Foot Soldier)",
+        code = 'P',
+        displayName = "Pikeman",
+        subtitle = "Vanguard Footman",
+        shortName = "Pik",
         isMercenary = false,
-        description = "Disciplined foot soldiers forming the core battle line.",
-        movementRules = "Moves 1 square straight forward. Captures 1 square diagonally forward.",
-        abilityDescription = "Spatial Buff: Promotes to Veteran only by actively executing a forward step onto the Frontier (Row 6) or beyond.",
-        strategicTip = "Advance steadily to gain Veteran status and unlock versatile horizontal combat options.",
-        aiValue = 100
+        aiValue = 100,
+        description = "Disciplined vanguard infantry advancing across the 21x21 battlefield.",
+        movementRules = "Moves 1 square straight forward (non-capturing) and captures 1 square diagonally forward.",
+        abilityDescription = "Frontier Promotion: Reaching or crossing onto the Frontier (Rows 10–12) promotes permanently to Veteran (V).",
+        strategicTip = "Maintain staggered phalanx formation and contest the Frontier River to promote early."
     ),
     VETERAN(
         code = 'V',
-        unitName = "Veteran",
-        subtitle = "Hardened Vanguard",
+        displayName = "Veteran",
+        subtitle = "Promoted Vanguard",
+        shortName = "Vet",
         isMercenary = false,
-        description = "A promoted Pikeman that has crossed the Frontier.",
-        movementRules = "Moves and captures 1 square forward, 1 square diagonally forward, and 1 square horizontally left or right. At the final row, moves horizontally.",
-        abilityDescription = "Frontier Mastery: Gained lateral movement and capture ability.",
-        strategicTip = "Use lateral sweeps in enemy ranks to control multiple files and pin defenders.",
-        aiValue = 220
+        aiValue = 280,
+        description = "Battle-hardened Pikeman forged at the Frontier River.",
+        movementRules = "Moves and captures 1 square straight forward, diagonally forward, or horizontally sideways (never backward).",
+        abilityDescription = "Phalanx Mastery: Lateral mobility lets Veterans sweep across files and reinforce Artillery screens.",
+        strategicTip = "During Tailwind Relay, Veterans standing on the Frontier gain 1-step backward diagonal agility."
     ),
 
-    // 15 Tournament Mercenaries (Shared Draft Pool) + 1 Special Mimic (Almighty)
+    // 17 Standard Tournament Mercenaries + 1 Special Mimic (Almighty) = 18 Mercenary Classes
     CAVALRY(
         code = 'C',
-        unitName = "Cavalry",
-        subtitle = "Flanker",
+        displayName = "Cavalry",
+        subtitle = "Shock Flanker",
+        shortName = "Cav",
         isMercenary = true,
-        description = "High-mobility shock horsemen able to leap over obstacles.",
-        movementRules = "Moves in an 'L' shape (2 squares orthogonally, then 1 square to the side). Jumps over all intervening pieces.",
-        abilityDescription = "Leap: Can hop past dense formations to strike critical backline targets.",
-        strategicTip = "Ideal for infiltrating the enemy Citadel or executing unexpected forks.",
-        aiValue = 380
+        aiValue = 350,
+        description = "Swift mounted knights capable of leaping clean over enemy shield walls.",
+        movementRules = "Standard Knight L-leap (2 squares orthogonal, then 1 perpendicular), jumping freely over units.",
+        abilityDescription = "Shock Mobility: Jumps directly over phalanx lines, Frontier mines without stepping on mid-squares, and Artillery screens.",
+        strategicTip = "Fork backline Sentinels and Sovereign inside the Citadel from unguarded flank outposts."
     ),
     ARTILLERY(
         code = 'A',
-        unitName = "Artillery",
-        subtitle = "Siege Weapon",
+        displayName = "Artillery",
+        subtitle = "Long-Range Siege Cannon",
+        shortName = "Art",
         isMercenary = true,
-        description = "Long-range siege engine that fires projectile bombardment over screens.",
-        movementRules = "Moves orthogonally any number of empty squares without jumping.",
-        abilityDescription = "Siege Volley (Xiangqi Cannon): Captures along orthogonal lines by jumping over exactly ONE piece (Screen) to strike an enemy at any distance behind the Screen (with clear path between Screen and target).",
-        strategicTip = "Position screens carefully to threaten enemy pieces through your own defensive lines.",
-        aiValue = 420
+        aiValue = 450,
+        description = "Deadly siege bombardier inspired by Xiangqi cannon tactics.",
+        movementRules = "Moves peacefully any distance orthogonally. Captures only by jumping over exactly 1 intervening screen piece.",
+        abilityDescription = "Siege Volley (Screen Jump): Threatens and captures distant targets behind a friendly or enemy screen unit.",
+        strategicTip = "Align friendly Pikemen or enemy Hoplites along File K or central ranks to lock down the enemy Citadel."
     ),
     CHARIOT(
         code = 'R',
-        unitName = "Chariot",
-        subtitle = "Line Breaker (Rook-like)",
+        displayName = "Chariot",
+        subtitle = "Heavy Line Breaker",
+        shortName = "Chr",
         isMercenary = true,
-        description = "Swift war carriage that dominates open ranks and files.",
-        movementRules = "Moves orthogonally any number of empty squares. Standard capture by replacement. Cannot jump. Can be transposed by an Illusionist.",
-        abilityDescription = "Rapid Assault: Unrivaled orthogonal board control across open files. Can be transposed by friendly Illusionists.",
-        strategicTip = "Clear files with Pikemen to allow Chariots to dominate the board.",
-        aiValue = 500
+        aiValue = 460,
+        description = "Unstoppable armored war-wagon dominating open orthogonal avenues.",
+        movementRules = "Slides any unobstructed distance horizontally or vertically like a Rook.",
+        abilityDescription = "File Dominance: Exerts long-range orthogonal check and controls entire 21-square ranks.",
+        strategicTip = "Open files early with Pikeman exchanges so your Chariot can patrol Rows 10–12 and pressure the enemy Citadel."
     ),
     ASSASSIN(
         code = 'K',
-        unitName = "Assassin",
-        subtitle = "Infiltrator (Killer)",
+        displayName = "Assassin",
+        subtitle = "Frontier Infiltrator",
+        shortName = "Asn",
         isMercenary = true,
-        description = "Deadly shadow operative specializing in forward deployment.",
-        movementRules = "Moves and captures either exactly 1 square orthogonally or 2 squares diagonally (requires clear diagonal path).",
-        abilityDescription = "Frontier & Backline Infiltration: When recruited via Call to Arms, may drop directly onto any empty square in the Frontier (Row 6), OR onto any empty square in the back ranks of either army (Row 1 or Row 11 only).",
-        strategicTip = "Drop immediately on the River or back rank to pressure the enemy center or strike diagonally 2 squares away.",
-        aiValue = 390
+        aiValue = 420,
+        description = "Shadow operative deploying directly behind enemy lines or along the Frontier.",
+        movementRules = "Moves and captures 1 square orthogonally OR up to 2 squares diagonally (unblocked).",
+        abilityDescription = "Ambush Deployment: Draft Drops ignore Citadel limits! May deploy on any empty back-rank square (Row 1/21) OR any empty Frontier square (Rows 10–12).",
+        strategicTip = "Drop along Row 21 or Rows 10–12 (outside Frostlock Current and Inquisitor auras) to ambush undefended backline artillery."
     ),
     ZEALOT(
         code = 'Z',
-        unitName = "Zealot",
-        subtitle = "Berserker",
+        displayName = "Zealot",
+        subtitle = "Berserker Vanguard",
+        shortName = "Zlt",
         isMercenary = true,
-        description = "Fanatical warrior fueled by battle fury.",
-        movementRules = "Moves and captures exactly 1 square diagonally.",
-        abilityDescription = "Bloodlust / Chain Kill: Upon executing a capture, may optionally immediately move 1 additional square in any direction (3x3 range) onto an empty square OR onto an enemy-occupied square to chain kill (capturing a second piece).",
-        strategicTip = "Strike an exposed unit and instantly retreat to safety or chain kill deeper into enemy lines.",
-        aiValue = 370
+        aiValue = 380,
+        description = "Relentless shock duelist who feeds on momentum after every kill.",
+        movementRules = "Moves and captures 1 square diagonally in any direction.",
+        abilityDescription = "Bloodlust Chain: Upon capturing an enemy, immediately takes a bonus 1-square step (empty move or second capture).",
+        strategicTip = "Aim at staggered Pikeman diagonals to claim double chain-kills in a single turn."
     ),
     RANGER(
         code = 'S',
-        unitName = "Ranger",
-        subtitle = "Sniper",
+        displayName = "Ranger",
+        subtitle = "Precision Sniper",
+        shortName = "Rng",
         isMercenary = true,
-        description = "Deadly archer capable of picking off targets from afar.",
-        movementRules = "Moves 1 square in any direction. Standard capture on 1-square step.",
-        abilityDescription = "Volley: May capture an enemy piece exactly 5 squares away orthogonally without moving (requires clear line of sight).",
-        strategicTip = "Establish long 5-square orthogonal sightlines across the plains to snipe high-value targets without moving.",
-        aiValue = 410
+        aiValue = 400,
+        description = "Deadeye sharpshooter eliminating key targets from afar without exposing position.",
+        movementRules = "Moves and captures 1 square in any direction (orthogonal or diagonal).",
+        abilityDescription = "Stationary Volley: Eliminates an enemy exactly 5 squares away orthogonally with clear line of sight, without moving.",
+        strategicTip = "Park on key files 5 ranks away from the enemy Citadel to snipe defenders safely."
     ),
     HOPLITE(
         code = 'H',
-        unitName = "Hoplite",
-        subtitle = "Phalanx",
+        displayName = "Hoplite",
+        subtitle = "Phalanx Tower Guard",
+        shortName = "Hop",
         isMercenary = true,
-        description = "Heavily armored warrior with an impenetrable frontal tower shield.",
-        movementRules = "Moves and captures 1 square straight forward or 1 square horizontally.",
-        abilityDescription = "Shield Wall: Immune to captures directly from the front. Must be attacked from sides, diagonals, or behind.",
-        strategicTip = "Advance as an unstoppable mobile fortress against enemy forward chargers.",
-        aiValue = 390
+        aiValue = 340,
+        description = "Armored shieldbearer anchoring the front lines against direct assaults.",
+        movementRules = "Moves and captures 1 square straight forward or 1 square horizontally sideways.",
+        abilityDescription = "Frontal Shield Wall: Immune to captures originating directly from the square in front of it along its file (unless condemned by an Inquisitor).",
+        strategicTip = "Plant Hoplites in front of enemy Chariots and Dragoons to shut down vertical highways."
     ),
     MYSTIC(
         code = 'B',
-        unitName = "Mystic",
-        subtitle = "Bishop-like Mage",
+        displayName = "Mystic",
+        subtitle = "Arcane Projection Mage",
+        shortName = "Mys",
         isMercenary = true,
-        description = "Arcane scholar wielding long-range diagonal energy.",
-        movementRules = "Moves diagonally any number of empty squares. Cannot jump. Standard capture.",
-        abilityDescription = "Arcane Projection: Dominates diagonals across the entire board. Can immediately make an additional normal diagonal move (which may capture) if swapped by an Illusionist.",
-        strategicTip = "Pair with an Illusionist to teleport onto new diagonals and strike immediately with a bonus move.",
-        aiValue = 460
+        aiValue = 400,
+        description = "Astral channeler weaving across sweeping 21x21 diagonals.",
+        movementRules = "Slides any unobstructed distance diagonally.",
+        abilityDescription = "Chrono-Swap Resonance: Whenever an Illusionist swaps with a Mystic, the Mystic immediately earns a free bonus turn!",
+        strategicTip = "Pair Mystic with Illusionist to slingshot an unstoppable two-step diagonal assault into the Citadel."
     ),
     ILLUSIONIST(
         code = 'I',
-        unitName = "Illusionist",
-        subtitle = "Trickster",
+        displayName = "Illusionist",
+        subtitle = "Spatial Trickster",
+        shortName = "Ils",
         isMercenary = true,
-        description = "Master of spatial deception and reality manipulation.",
-        movementRules = "Cannot move normally. Swaps places with any friendly piece anywhere on the board (including Chariots), provided neither is in enemy Citadel. Cannot capture or threaten enemy Sovereign.",
-        abilityDescription = "Transposition & Illusions: Swaps places with friendly piece anywhere on the board. When swapped into a square, Illusionist cannot be captured until after the opponent's next turn. Mystics gain bonus move on swap; Sentinels cannot transpose if Illusionist is on/beyond Frontier.",
-        strategicTip = "Teleport strong attackers forward or swap with a Mystic to trigger an immediate diagonal strike.",
-        aiValue = 440
+        aiValue = 390,
+        description = "Master of battlefield misdirection who rearranges allied forces instantaneously.",
+        movementRules = "Pure Transposition: Swaps positions with any eligible friendly piece anywhere on the board (respecting Sentinel/Sovereign zone limits).",
+        abilityDescription = "Phase Swap & Smoke Veil: Swapping shrouds the Illusionist's new square in smoke immunity until the opponent's next turn ends.",
+        strategicTip = "Swap your Sovereign deeper inside the 5x5 Citadel to safety, or warp a Heavy piece straight onto the Frontier."
     ),
     FALCONER(
         code = 'T',
-        unitName = "Falconer",
-        subtitle = "Scout (Traveler)",
+        displayName = "Falconer",
+        subtitle = "Avian Scout & Royal Threat",
+        shortName = "Flc",
         isMercenary = true,
-        description = "Precision avian scout that leaps across fixed distances to threaten royalty.",
-        movementRules = "Moves exactly 3 squares in a straight orthogonal or diagonal line. Jumps over all intervening pieces. Cannot capture.",
-        abilityDescription = "Apex Scout: Jumps 3 squares orthogonally or diagonally. Cannot capture pieces. Can deliver check, cover escape squares, and assist in mate, but cannot be the piece delivering the final mating check alone.",
-        strategicTip = "Leap past dense defensive walls to lock down enemy Sovereign escape squares and deliver Check.",
-        aiValue = 340
+        aiValue = 320,
+        description = "High-altitude spotter whose falcons bypass obstacles to rattle enemy royalty.",
+        movementRules = "Leaps strictly to the 3rd square orthogonally or diagonally (empty squares only), jumping over any pieces.",
+        abilityDescription = "Scouting Siege: Cannot capture units directly, yet exerts Check and covers Sovereign escape squares (cannot deliver solitary checkmate).",
+        strategicTip = "Combine Falconer checks with Artillery or Chariot pressure to trap the enemy Sovereign inside its 5x5 Citadel."
     ),
     INQUISITOR(
         code = 'Q',
-        unitName = "Inquisitor",
-        subtitle = "The Silencer",
+        displayName = "Inquisitor",
+        subtitle = "The Silencer & Disrupter",
+        shortName = "Inq",
         isMercenary = true,
-        description = "Zealous judge whose aura silences enemy magic and movement.",
-        movementRules = "Moves 1 square in any direction (orthogonal or diagonal). Enters a 1-turn cooldown for owner (2 plies) after moving or dropping.",
-        abilityDescription = "Step of Condemnation & Regicide: Aura activates immediately on drop or move. Any adjacent piece loses abilities and movement for 1 full turn. Neither player can drop adjacent. If Inquisitor moves adjacent to Sovereign in Citadel, Sovereign immediately loses unless it can capture the Inquisitor.",
-        strategicTip = "Step adjacent to key defenders or the enemy Sovereign to paralyze them, seal nearby drops, or execute Regicide.",
-        aiValue = 450
+        aiValue = 440,
+        description = "Zealous magistrate wielding an anti-magic aura of absolute silence.",
+        movementRules = "Moves and captures 1 square in any direction. Enters a mandatory 1-turn movement cooldown after each move.",
+        abilityDescription = "Condemnation & Regicide: Condemns adjacent allies and foes for 1 turn, blocks Draft Drops & Mines in 3x3, suppresses passives, and delivers Regicide if adjacent to a Citadel Sovereign (unless Sovereign can capture it).",
+        strategicTip = "Escort the Inquisitor with a long-range Chariot or Ranger so its adjacent check on the enemy Sovereign triggers instant Regicide."
     ),
     GOLEM(
         code = 'G',
-        unitName = "Golem",
-        subtitle = "The Bulwark",
+        displayName = "Golem",
+        subtitle = "Stone Bulwark Juggernaut",
+        shortName = "Gol",
         isMercenary = true,
-        description = "Enormous stone juggernaut that shoves adversaries backward.",
-        movementRules = "Moves 1 square orthogonally.",
-        abilityDescription = "Bulwark Push: Moves into enemy square to push that enemy 1 square backward. If blocked by piece or edge, crushes and captures it. Cannot push or crush Sovereign. Cannot push Sentinel onto or past the Frontier.",
-        strategicTip = "Push enemy units off key defensive squares or crush them against their own Citadel walls.",
-        aiValue = 430
+        aiValue = 420,
+        description = "Colossal monolith that shoves enemy lines aside or crushes them against obstacles.",
+        movementRules = "Moves peacefully 1 square orthogonally. Against an adjacent enemy, triggers Siege Slam.",
+        abilityDescription = "Siege Slam: Pushes non-Sovereign enemies 1 square away; crushes & captures if blocked by a board edge or another piece (Commander Brace Aura blocks push/crush).",
+        strategicTip = "Drive enemy defenders into their own Citadel walls or onto hidden/visible Frontier mines!"
     ),
     DERVISH(
         code = 'W',
-        unitName = "Dervish",
-        subtitle = "Whirlwind",
+        displayName = "Dervish",
+        subtitle = "Spinning Blade Master",
+        shortName = "Drv",
         isMercenary = true,
-        description = "Spinning blade-master who decimates light infantry formations.",
-        movementRules = "Moves exactly 2 squares horizontally or vertically, leaping over the intervening middle square. Cannot capture during move.",
-        abilityDescription = "Cleave: Upon landing, instantly captures all adjacent enemy Pikemen and Veterans (Mercenaries, Sentinels, and Sovereigns immune).",
-        strategicTip = "Drop or leap into the middle of advancing pawn chains to wipe out multiple units at once.",
-        aiValue = 430
+        aiValue = 410,
+        description = "Whirlwind duelist specializing in clearing massed vanguard formations.",
+        movementRules = "Leaps exactly 2 squares orthogonally onto an empty square, ignoring intervening units.",
+        abilityDescription = "Whirlwind Cleave: Upon landing, instantly slays all adjacent enemy Pikemen and Veterans (suppressed if landing next to an Inquisitor).",
+        strategicTip = "With 21 Pikemen per side, Dervish cleaves slice through staggered double-row phalanxes effortlessly."
     ),
     NECROMANCER(
         code = 'N',
-        unitName = "Necromancer",
-        subtitle = "Reaper",
+        displayName = "Necromancer",
+        subtitle = "Dark Void Summoner",
+        shortName = "Ncr",
         isMercenary = true,
-        description = "Dark summoner able to revive fallen vanguard soldiers from the void.",
-        movementRules = "Moves and captures up to 3 squares diagonally without jumping (like a Bishop limited to 3 squares).",
-        abilityDescription = "Raise Vanguard: As a maneuver without moving, revives a permanently captured friendly Pikeman onto any adjacent empty square (max 6 on board). If raised onto or beyond Frontier, enters as unpromoted Pikeman.",
-        strategicTip = "Sustain endless frontline reinforcements without spending valuable Draft Seals.",
-        aiValue = 440
+        aiValue = 410,
+        description = "Binder of fallen infantry who replenishes exhausted vanguard ranks.",
+        movementRules = "Moves and captures 1 to 3 squares diagonally along an unblocked path.",
+        abilityDescription = "Raise Vanguard: Stationary dark ritual reviving a captured friendly Pikeman onto an adjacent empty square (up to 21 Pikemen on board).",
+        strategicTip = "Maintain an endless wave of Pikemen screens for your Artillery and contest Golden Tide promotions."
     ),
     DRAGOON(
         code = 'D',
-        unitName = "Dragoon",
-        subtitle = "The Lancer",
+        displayName = "Dragoon",
+        subtitle = "Heavy Piercing Lancer",
+        shortName = "Drg",
         isMercenary = true,
-        description = "Armored heavy lancer charging through enemy ranks.",
-        movementRules = "Moves exactly 3 squares in a straight orthogonal line without jumping friendly pieces.",
-        abilityDescription = "Impale: Charges 3 squares orthogonally through 1 or 2 enemy pieces, capturing them and landing on the empty 3rd square behind them. Cannot capture if the 3rd square is occupied.",
-        strategicTip = "Line up skewers with a clear 3rd square behind enemy defenders to pierce and crack open fortified lines.",
-        aiValue = 470
+        aiValue = 480,
+        description = "Armored lance-charger capable of skewering entire columns in a single charge.",
+        movementRules = "Charges strictly 3 squares orthogonally onto an empty landing square (cannot jump friendly pieces).",
+        abilityDescription = "Line-Charge Impale: Any 1 or 2 enemies standing along squares 1 and 2 of the charge path are pierced and captured simultaneously.",
+        strategicTip = "Line up double-captures against the staggered Pikeman rows on Rows 2–3 and 19–20."
+    ),
+    SAPPER(
+        code = 'X',
+        displayName = "Sapper",
+        subtitle = "Demolition Engineer",
+        shortName = "Sap",
+        isMercenary = true,
+        aiValue = 410,
+        description = "Battlefield engineer rigging lethal tactical mines and clearing fortified enemy vanguard.",
+        movementRules = "Moves and captures 1 square in any direction (orthogonal or diagonal).",
+        abilityDescription = "Minefield & Shrapnel: Plants visible mines on adjacent empty non-Citadel squares outside Inquisitor auras (max 2 active/faction). Enemies landing/pushed onto a mine are captured immediately; enemy Sappers safely defuse mines. Can also stationary-detonate a friendly mine to eliminate adjacent enemy Pikemen & Veterans (unless Braced by Commander).",
+        strategicTip = "Anchor River chokes in Rows 10–12 with mines to punish Dragoon/Cavalry surges, then detonate near staggered Pikeman waves."
+    ),
+    COMMANDER(
+        code = 'O',
+        displayName = "Commander",
+        subtitle = "Tactical Marshal",
+        shortName = "Cmd",
+        isMercenary = true,
+        aiValue = 430,
+        description = "Field strategist stabilizing allies against River hazards and issuing precision tactical orders.",
+        movementRules = "Moves and captures 1 square orthogonally OR 1 to 2 squares diagonally (unblocked).",
+        abilityDescription = "3x3 Brace Aura & Command Step: Projects a 3x3 aura shielding nearby allies (and self) from Frontier Nerf Tides, Golem Slam, and Sapper Shrapnel. Stationary Command Step shifts any non-condemned ally within 2 squares by 1 empty step.",
+        strategicTip = "Escort key units through Quicksand Mire and Frostlock Current inside your Brace Aura, or Command-Step a Pikeman into sudden promotion!"
     ),
     ALMIGHTY(
-        code = 'M',
-        unitName = "The Mimic",
-        subtitle = "All Mighty (Shapeshifter)",
+        code = 'U',
+        displayName = "The Mimic",
+        subtitle = "Adaptive Shapeshifter",
+        shortName = "Mim",
         isMercenary = true,
-        description = "Enigmatic shapeshifter capable of assuming other mercenary forms.",
-        movementRules = "Base: 1 square orthogonally (cannot threaten or check enemy Sovereign). Transposing with Illusionist depends on form (Base: cannot transpose). Takes movement and abilities of transformed unit.",
-        abilityDescription = "The Mimic (Tournament): Transforms into any of the 3 Barracks classes (except Assassin and self), remaining stationary for 2 turns. Can transform between Barracks forms with 2-turn penalty; reverting has no penalty. The Almighty (Household): Can transform into any unit at any time without penalty (banned from tournament play).",
-        strategicTip = "Adapt dynamically to counters and defensive breaches by shapeshifting into the right Barracks unit.",
-        aiValue = 500
+        aiValue = 500,
+        description = "Enigmatic protean warrior mirroring the combat arts of allied and rival mercenaries.",
+        movementRules = "Base: 1 square orthogonally (cannot capture or check Sovereign). Transformed: Executes the mimicked unit's exact movement & skills.",
+        abilityDescription = "Shapeshift: Tournament Mode transforms into any non-Assassin mercenary in this match's 4-class Barracks (2-turn stationary cooldown). Household Mode (All Mighty) copies nearly any unit (1-turn cooldown).",
+        strategicTip = "Morph into Commander or Sapper on demand to adapt your army's synergy mid-match."
     );
 
-    val displayName: String get() = unitName
+    val unitName: String get() = displayName
 
     companion object {
-        val OFFICIAL_MERCENARIES: List<PieceType> = entries.filter { it.isMercenary }
-        val ALL_MERCENARIES: List<PieceType> = entries.filter { it.isMercenary }
+        fun getAllBaseTypes(): List<PieceType> =
+            listOf(SOVEREIGN, SENTINEL, PIKEMAN, VETERAN)
 
-        fun fromCode(code: Char): PieceType? = entries.find { it.code.uppercaseChar() == code.uppercaseChar() }
+        /**
+         * All 18 Mercenary classes (17 standard tournament units + The Mimic).
+         */
+        fun getAllMercenaries(): List<PieceType> =
+            entries.filter { it.isMercenary }
 
-        fun getRandomMercenaries(count: Int = 3, allowBannedMimic: Boolean = true): List<PieceType> {
-            val pool = if (allowBannedMimic) ALL_MERCENARIES else OFFICIAL_MERCENARIES.filter { it != ALMIGHTY }
+        /**
+         * 17 Standard Tournament Mercenary classes (excluding The Mimic unless drawn).
+         */
+        fun getStandardMercenaries(): List<PieceType> =
+            entries.filter { it.isMercenary && it != ALMIGHTY }
+
+        fun getRandomMercenaries(count: Int = Coordinate.BARRACKS_CLASS_COUNT, includeMimic: Boolean = true): List<PieceType> {
+            val pool = if (includeMimic) getAllMercenaries() else getStandardMercenaries()
             return pool.shuffled().take(count)
+        }
+
+        fun fromCode(code: Char, isMerc: Boolean? = null): PieceType? {
+            if (code == 'K') {
+                return ASSASSIN
+            }
+            if (code == 'M') {
+                return if (isMerc == true) ALMIGHTY else SOVEREIGN
+            }
+            return entries.find { it.code == code }
         }
     }
 }

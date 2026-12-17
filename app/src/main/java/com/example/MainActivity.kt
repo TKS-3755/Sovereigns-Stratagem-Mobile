@@ -148,6 +148,8 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
                 onCancelWaitingRoom = { viewModel.cancelCurrentWaitingRoom() },
                 onOfferOrAcceptOnlineRematch = { viewModel.offerOrAcceptOnlineRematch() },
                 onBackToOnlineLobby = { viewModel.openOnlineLobby() },
+                onSetSapperPlantMode = { plantMode -> viewModel.setSapperPlantMode(plantMode) },
+                onClearCommanderTarget = { viewModel.clearCommanderTarget() },
                 onMainMenu = { viewModel.navigateTo(AppScreen.MAIN_MENU) }
             )
         }

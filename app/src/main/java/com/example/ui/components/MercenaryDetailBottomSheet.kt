@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.Coordinate
 import com.example.model.PieceType
 import com.example.ui.screens.MERCENARY_STATS_REGISTRY
 import com.example.ui.screens.MercenaryStats
@@ -56,7 +57,7 @@ val MERCENARY_LORE_REGISTRY: Map<PieceType, MercenaryLoreAndCooldown> = mapOf(
         disruptionRating = 3,
         attackRating = 4,
         threatRangeLabel = "Jumping L-Shape (2x1 squares)",
-        rulesRestrictions = "Cannot jump off the 11x11 board edges. Standard capture by replacement upon landing on an enemy unit.",
+        rulesRestrictions = "Cannot jump off the 21x21 board edges. Standard capture by replacement upon landing on an enemy unit.",
         proComboTip = "Position screens or infantry to corral enemy pieces into L-shape fork coordinates, pinning the monarch or high-tier pieces."
     ),
     PieceType.ARTILLERY to MercenaryLoreAndCooldown(
@@ -70,7 +71,7 @@ val MERCENARY_LORE_REGISTRY: Map<PieceType, MercenaryLoreAndCooldown> = mapOf(
         attackRating = 5,
         threatRangeLabel = "Full Orthogonal File/Rank (via Screen)",
         rulesRestrictions = "To capture, it MUST jump over exactly one piece (known as the Screen). It cannot capture without a screen, and moves normally only across completely empty orthogonal squares.",
-        proComboTip = "Place friendly Pikemen or Sentinels ahead as mobile screens to bombard enemy defenders safely from your own Citadel."
+        proComboTip = "Place friendly Pikemen or Sentinels ahead as mobile screens to bombard enemy defenders safely from your own 5x5 Citadel."
     ),
     PieceType.CHARIOT to MercenaryLoreAndCooldown(
         type = PieceType.CHARIOT,
@@ -83,20 +84,20 @@ val MERCENARY_LORE_REGISTRY: Map<PieceType, MercenaryLoreAndCooldown> = mapOf(
         attackRating = 5,
         threatRangeLabel = "Infinite Orthogonal Line (Unblocked)",
         rulesRestrictions = "Cannot jump over intervening pieces. Cannot be transposed by an Illusionist in any circumstance.",
-        proComboTip = "Advance Pikemen laterally to open central files (D through H), allowing your Chariot to lock down the entire board."
+        proComboTip = "Advance Pikemen laterally to open central files (I through M), allowing your Chariot to lock down the 21x21 board."
     ),
     PieceType.ASSASSIN to MercenaryLoreAndCooldown(
         type = PieceType.ASSASSIN,
-        loreOrigin = "Initiates of the Obsidian Veil who operate deep behind enemy battle lines. Trained in amphibious infiltration, they swim submerged along the River Frontier, springing onto the muddy banks to assassinate key sentinels and disrupt defensive deployments.",
+        loreOrigin = "Initiates of the Obsidian Veil who operate deep behind enemy battle lines. Trained in amphibious infiltration, they swim submerged along the 3-row River Frontier, springing onto the muddy banks to assassinate key sentinels and disrupt defensive deployments.",
         realmFaction = "Obsidian Veil • Infiltration Order",
         cooldownLabel = "Instant Deployment • 0 Turn Cooldown",
-        cooldownDetails = "Frontier Infiltration triggers upon recruitment via Call to Arms. Once placed on Row 6 (Frontier), moves and attacks with standard 1-step orthogonal or 2-step diagonal movement every turn.",
+        cooldownDetails = "Frontier Infiltration triggers upon recruitment via Call to Arms. Once placed on Frontier Rows 10–12 or Row 1/21, moves 1-step orthogonal or up to 2-step diagonal.",
         mobilityRating = 4,
         disruptionRating = 4,
         attackRating = 4,
         threatRangeLabel = "1-Step Orthogonal / 2-Step Diagonal",
-        rulesRestrictions = "2-step diagonal movement requires the intermediate diagonal square to be completely unoccupied. Drops on Row 6 must obey Instant Threat (cannot immediately check the Sovereign on the placement turn).",
-        proComboTip = "Drop onto Row 6 to instantly threaten enemy Pikemen from behind or set up long 2-square diagonal forks against advancing mercenaries."
+        rulesRestrictions = "2-step diagonal movement requires the intermediate square to be unoccupied. Drops on Rows 10–12 or Row 1/21 must obey Instant Threat and Frostlock Current limits.",
+        proComboTip = "Drop onto Rows 10–12 to instantly threaten enemy Pikemen from behind or set up long 2-square diagonal forks against advancing mercenaries."
     ),
     PieceType.ZEALOT to MercenaryLoreAndCooldown(
         type = PieceType.ZEALOT,
@@ -219,13 +220,13 @@ val MERCENARY_LORE_REGISTRY: Map<PieceType, MercenaryLoreAndCooldown> = mapOf(
         type = PieceType.NECROMANCER,
         loreOrigin = "Masters of the Obsidian Crypts who command the lingering spirits of fallen vanguards. Chanting forbidden rites, they summon slain foot soldiers from the void, recycling their souls into fresh shock troops on the battlefield.",
         realmFaction = "Obsidian Crypts • Void Summoners",
-        cooldownLabel = "Action-Activated (No cooldown, Max 6 Limit)",
-        cooldownDetails = "Raise Vanguard can be executed every turn as a stationary maneuver without moving, provided captured friendly Pikemen exist and current board count is under 6.",
+        cooldownLabel = "Action-Activated (No cooldown, Max 21 Limit)",
+        cooldownDetails = "Raise Vanguard can be executed every turn as a stationary maneuver without moving, provided captured friendly Pikemen exist and current board count is under 21.",
         mobilityRating = 3,
         disruptionRating = 3,
         attackRating = 4,
         threatRangeLabel = "3 Squares Diagonal • Adjacent Summon",
-        rulesRestrictions = "Moves 3 squares diagonally (path must be unblocked). Summoned Pikemen must be placed on an empty adjacent square.",
+        rulesRestrictions = "Moves 1 to 3 squares diagonally (path must be unblocked). Summoned Pikemen must be placed on an empty adjacent square.",
         proComboTip = "Replenish your vanguard continuously without spending valuable Draft Seals, creating an endless wall of foot soldiers."
     ),
     PieceType.DRAGOON to MercenaryLoreAndCooldown(
@@ -241,18 +242,44 @@ val MERCENARY_LORE_REGISTRY: Map<PieceType, MercenaryLoreAndCooldown> = mapOf(
         rulesRestrictions = "Must land on the empty 3rd square directly behind victims. Cannot jump friendly pieces. Blocked if any victim has frontal Hoplite Shield Wall protection.",
         proComboTip = "Line up straight charges across files to impale two enemy units at once, breaking defensive bunkers with a single decisive stroke."
     ),
+    PieceType.SAPPER to MercenaryLoreAndCooldown(
+        type = PieceType.SAPPER,
+        loreOrigin = "Combat sappers from the Quarry Bastions who rig black-powder charges along muddy river crossings. Their visible mines force enemy heavy cavalry and charging lancers to detour or risk instant annihilation.",
+        realmFaction = "Quarry Bastions • Demolition Corps",
+        cooldownLabel = "Max 2 Active Mines / Faction (0 Turn Cooldown)",
+        cooldownDetails = "May step 1 square in any direction, plant a visible mine on an adjacent empty non-Citadel square, or remotely detonate an active friendly mine.",
+        mobilityRating = 3,
+        disruptionRating = 5,
+        attackRating = 4,
+        threatRangeLabel = "1-Step Any • 3x3 Shrapnel Blast",
+        rulesRestrictions = "Cannot plant inside either 5x5 Citadel or adjacent to an Inquisitor. Enemy Sappers step onto mines to safely defuse them; all other enemies landing or pushed onto a mine are captured immediately.",
+        proComboTip = "Plant mines across Frontier Rows 10–12 to block Dragoon/Chariot corridors, then detonate near advancing Pikemen waves."
+    ),
+    PieceType.COMMANDER to MercenaryLoreAndCooldown(
+        type = PieceType.COMMANDER,
+        loreOrigin = "Decorated field marshals of the High Banner who coordinate shield walls under hostile weather and direct vanguard maneuvers with crisp whistle signals.",
+        realmFaction = "High Banner • War Council",
+        cooldownLabel = "Continuous 3x3 Brace Aura + Command Step",
+        cooldownDetails = "Passively braces allies and self in 3x3 against Frontier Nerf Tides, Golem Slam, and Sapper Shrapnel (suppressed if condemned). Can spend a turn to Command-Step an ally within 2 squares by 1 empty step.",
+        mobilityRating = 4,
+        disruptionRating = 4,
+        attackRating = 3,
+        threatRangeLabel = "1 Ortho / 1–2 Diag • 2-Sq Command Step",
+        rulesRestrictions = "Command Step targets non-condemned allies within Chebyshev distance 2 and moves them 1 empty square, obeying Citadel/Sentinel territory locks and never leaving own Sovereign in check.",
+        proComboTip = "Project Brace Aura across Quicksand Mire or Frostlock Current so friendly Strikers can keep advancing unhindered."
+    ),
     PieceType.ALMIGHTY to MercenaryLoreAndCooldown(
         type = PieceType.ALMIGHTY,
         loreOrigin = "A legendary amorphous anomaly of living liquid mercury. In official tournament competition, strict laws bind the Mimic to copy only contracted mercenaries from the Barracks with a period of crystallization; in casual household games, its unrestrained power shifts at will.",
         realmFaction = "Mirror Void • The Shapeshifter",
         cooldownLabel = "Tournament Mimic: 2-Turn Stationary Cooldown",
-        cooldownDetails = "Tournament Mode (The Mimic): Remains stationary for 2 full player turns after shapeshifting into a Barracks unit (reverting to base form has 0 penalty). Household Mode (All Mighty): Stationary for 1 player turn.",
+        cooldownDetails = "Tournament Mode (The Mimic): Remains stationary for 2 full player turns after shapeshifting into a 4-class Barracks unit (reverting to base form has 0 penalty). Household Mode (All Mighty): Stationary for 1 player turn.",
         mobilityRating = 3,
         disruptionRating = 5,
         attackRating = 5,
         threatRangeLabel = "Base: 1-Step Ortho • Transformed: Copied Unit",
         rulesRestrictions = "Base form cannot capture or threaten the Sovereign and cannot transpose with an Illusionist. Tournament Mimic transforms ONLY into active Barracks pool mercenaries (except Assassin).",
-        proComboTip = "Transform early behind defensive lines into a high-tier Chariot or Dragoon, waiting out the 2-turn stationary cooldown before launching an attack."
+        proComboTip = "Transform early behind defensive lines into a Commander or Sapper to adapt your frontline utility mid-game."
     )
 )
 
@@ -269,7 +296,7 @@ fun MercenaryDetailBottomSheet(
     activeMercenaries: List<PieceType> = emptyList(),
     isDraftingPhase: Boolean = false,
     draftBlockedReason: String? = null,
-    availableSeals: Int = 5,
+    availableSeals: Int = Coordinate.MAX_SEALS,
     isTournamentMimicMode: Boolean = true,
     onDraftMercenary: (PieceType) -> Unit = {},
     onDismiss: () -> Unit

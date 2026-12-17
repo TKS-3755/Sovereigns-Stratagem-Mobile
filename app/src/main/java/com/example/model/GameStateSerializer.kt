@@ -3,510 +3,558 @@ package com.example.model
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Robust JSON serializer for full [GameState] persistence (Room DB & Cloud Firestore).
+ * Preserves moveHistory, gameLogs, activeMines, Frontier Tides state, timers, and draws.
+ */
 object GameStateSerializer {
 
-    fun toJsonString(state: GameState): String {
+    fun toJsonString(state: GameState): String = serialize(state)
+
+    fun fromJsonString(json: String?): GameState? =
+        if (json.isNullOrBlank()) null else deserialize(json)
+
+    fun serialize(state: GameState): String {
         val root = JSONObject()
-        root.put("activeFaction", state.activeFaction.name)
-        root.put("whiteSeals", state.whiteSeals)
-        root.put("blackSeals", state.blackSeals)
-        root.put("isTournamentMimicMode", state.isTournamentMimicMode)
-        root.put("halfMoveClock", state.halfMoveClock)
-        root.put("lowMomentumHalfMoveClock", state.lowMomentumHalfMoveClock)
-        root.put("fullMoveCount", state.fullMoveCount)
-        root.put("status", state.status.name)
-        root.put("winner", state.winner?.name ?: "")
-        root.put("statusMessage", state.statusMessage)
-        root.put("insufficientMaterialBountiesGiven", state.insufficientMaterialBountiesGiven)
-        root.put("pendingBonusMoveCoord", state.pendingBonusMoveCoord?.notation ?: "")
-        root.put("illusionistSmokeCoord", state.illusionistSmokeCoord?.notation ?: "")
-        root.put("illusionistSmokeTurnsRemaining", state.illusionistSmokeTurnsRemaining)
 
-        val barracksObj = JSONObject()
-        state.barracksPool.forEach { (type, count) ->
-            barracksObj.put(type.name, count)
-        }
-        root.put("barracksPool", barracksObj)
-
+        // Board
         val boardArr = JSONArray()
         state.board.forEach { (coord, piece) ->
-            boardArr.put(JSONObject().apply {
-                put("coord", coord.notation)
-                put("piece", pieceToJson(piece))
-            })
+            val obj = JSONObject()
+            obj.put("f", coord.file)
+            obj.put("r", coord.rank)
+            obj.put("p", serializePiece(piece))
+            boardArr.put(obj)
         }
         root.put("board", boardArr)
 
-        root.put("capturedWhitePieces", JSONArray().apply {
-            state.capturedWhitePieces.forEach { put(pieceToJson(it)) }
-        })
-        root.put("capturedBlackPieces", JSONArray().apply {
-            state.capturedBlackPieces.forEach { put(pieceToJson(it)) }
-        })
+        root.put("activeFaction", state.activeFaction.name)
+        root.put("whiteSeals", state.whiteSeals)
+        root.put("blackSeals", state.blackSeals)
 
-        root.put("condemnedPieceIds", JSONArray(state.condemnedPieceIds.toList()))
-
-        val condemnedTimersObj = JSONObject()
-        state.condemnedTimers.forEach { (k, v) -> condemnedTimersObj.put(k, v) }
-        root.put("condemnedTimers", condemnedTimersObj)
-
-        val inquisitorTimersObj = JSONObject()
-        state.inquisitorCooldownTimers.forEach { (k, v) -> inquisitorTimersObj.put(k, v) }
-        root.put("inquisitorCooldownTimers", inquisitorTimersObj)
-
-        root.put("condemnedInquisitorCoords", JSONArray(state.condemnedInquisitorCoords.map { it.notation }))
-
-        val posHistObj = JSONObject()
-        state.positionHistory.entries.toList().takeLast(60).forEach { (k, v) ->
-            posHistObj.put(k, v)
+        // Barracks Pool
+        val poolObj = JSONObject()
+        state.barracksPool.forEach { (type, count) ->
+            poolObj.put(type.name, count)
         }
-        root.put("positionHistory", posHistObj)
+        root.put("barracksPool", poolObj)
 
-        root.put("moveHistory", JSONArray().apply {
-            state.moveHistory.forEach { put(moveToJson(it)) }
-        })
+        // Move History
+        val movesArr = JSONArray()
+        state.moveHistory.forEach { movesArr.put(serializeMove(it)) }
+        root.put("moveHistory", movesArr)
 
-        root.put("gameLogs", JSONArray().apply {
-            state.gameLogs.takeLast(50).forEach { entry ->
-                put(JSONObject().apply {
-                    put("id", entry.id)
-                    put("moveNumber", entry.moveNumber)
-                    put("faction", entry.faction.name)
-                    put("eventType", entry.eventType.name)
-                    put("notation", entry.notation)
-                    put("description", entry.description)
-                    put("timestamp", entry.timestamp)
-                })
-            }
-        })
+        // Game Logs
+        val logsArr = JSONArray()
+        state.gameLogs.forEach { logsArr.put(serializeLog(it)) }
+        root.put("gameLogs", logsArr)
+
+        // Captured pieces
+        val capW = JSONArray()
+        state.capturedWhitePieces.forEach { capW.put(serializePiece(it)) }
+        root.put("capturedWhitePieces", capW)
+
+        val capB = JSONArray()
+        state.capturedBlackPieces.forEach { capB.put(serializePiece(it)) }
+        root.put("capturedBlackPieces", capB)
+
+        // Timers & Flags
+        val condObj = JSONObject()
+        state.condemnedTimers.forEach { (k, v) -> condObj.put(k, v) }
+        root.put("condemnedTimers", condObj)
+
+        val inqObj = JSONObject()
+        state.inquisitorCooldownTimers.forEach { (k, v) -> inqObj.put(k, v) }
+        root.put("inquisitorCooldownTimers", inqObj)
+
+        state.pendingBonusMoveCoord?.let {
+            root.put("pendingBonusMoveCoord", serializeCoord(it))
+        }
+        state.illusionistSmokeCoord?.let {
+            root.put("illusionistSmokeCoord", serializeCoord(it))
+        }
+        root.put("illusionistSmokeTurnsRemaining", state.illusionistSmokeTurnsRemaining)
+
+        root.put("status", state.status.name)
+        state.winner?.let { root.put("winner", it.name) }
+        root.put("statusMessage", state.statusMessage)
+        root.put("isTournamentMimicMode", state.isTournamentMimicMode)
+        root.put("halfMoveClock", state.halfMoveClock)
+        root.put("lowMomentumHalfMoveClock", state.lowMomentumHalfMoveClock)
+
+        val posObj = JSONObject()
+        state.positionHistory.forEach { (k, v) -> posObj.put(k, v) }
+        root.put("positionHistory", posObj)
+
+        root.put("insufficientMaterialBountiesGiven", state.insufficientMaterialBountiesGiven)
+        state.lastMove?.let { root.put("lastMove", serializeMove(it)) }
+
+        // Mines & Frontier Tides
+        val minesArr = JSONArray()
+        state.activeMines.forEach { mine ->
+            minesArr.put(JSONObject().apply {
+                put("coord", serializeCoord(mine.coord))
+                put("faction", mine.faction.name)
+            })
+        }
+        root.put("activeMines", minesArr)
+        root.put("frontierTidesEnabled", state.frontierTidesEnabled)
+
+        val claimsArr = JSONArray()
+        state.goldenTideClaimedCycles.forEach { claimsArr.put(it) }
+        root.put("goldenTideClaimedCycles", claimsArr)
 
         return root.toString()
     }
 
-    fun fromJsonString(json: String): GameState? {
-        return try {
-            val root = JSONObject(json)
-            val activeFaction = Faction.valueOf(root.getString("activeFaction"))
-            val whiteSeals = root.optInt("whiteSeals", 5)
-            val blackSeals = root.optInt("blackSeals", 5)
-            val isTournamentMimicMode = root.optBoolean("isTournamentMimicMode", true)
-            val halfMoveClock = root.optInt("halfMoveClock", 0)
-            val lowMomentumHalfMoveClock = root.optInt("lowMomentumHalfMoveClock", 0)
-            val fullMoveCount = root.optInt("fullMoveCount", 1)
-            val status = GameStatus.valueOf(root.optString("status", GameStatus.IN_PROGRESS.name))
-            val winnerStr = root.optString("winner", "")
-            val winner = if (winnerStr.isNotBlank()) Faction.valueOf(winnerStr) else null
-            val statusMessage = root.optString("statusMessage", "${activeFaction.displayName}'s turn.")
-            val bounties = root.optInt("insufficientMaterialBountiesGiven", 0)
-            val bonusCoord = root.optString("pendingBonusMoveCoord", "").let {
-                if (it.isNotBlank()) Coordinate.fromNotation(it) else null
-            }
-            val smokeCoord = root.optString("illusionistSmokeCoord", "").let {
-                if (it.isNotBlank()) Coordinate.fromNotation(it) else null
-            }
-            val smokeTurns = root.optInt("illusionistSmokeTurnsRemaining", 0)
+    fun deserialize(jsonStr: String): GameState {
+        val root = JSONObject(jsonStr)
 
-            val barracksPool = mutableMapOf<PieceType, Int>()
-            val barracksObj = root.optJSONObject("barracksPool")
-            if (barracksObj != null) {
-                val keys = barracksObj.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    val type = PieceType.entries.find { it.name == key }
-                    if (type != null) barracksPool[type] = barracksObj.optInt(key, 0)
-                }
-            }
-
-            val board = mutableMapOf<Coordinate, Piece>()
-            val boardArr = root.optJSONArray("board")
-            if (boardArr != null) {
-                for (i in 0 until boardArr.length()) {
-                    val item = boardArr.getJSONObject(i)
-                    val coord = Coordinate.fromNotation(item.getString("coord"))
-                    val piece = jsonToPiece(item.getJSONObject("piece"))
-                    if (coord != null) {
-                        board[coord] = piece
-                    }
-                }
-            }
-
-            val capturedWhite = mutableListOf<Piece>()
-            val cwArr = root.optJSONArray("capturedWhitePieces")
-            if (cwArr != null) {
-                for (i in 0 until cwArr.length()) {
-                    capturedWhite.add(jsonToPiece(cwArr.getJSONObject(i)))
-                }
-            }
-
-            val capturedBlack = mutableListOf<Piece>()
-            val cbArr = root.optJSONArray("capturedBlackPieces")
-            if (cbArr != null) {
-                for (i in 0 until cbArr.length()) {
-                    capturedBlack.add(jsonToPiece(cbArr.getJSONObject(i)))
-                }
-            }
-
-            val condemnedIds = mutableSetOf<String>()
-            val cArr = root.optJSONArray("condemnedPieceIds")
-            if (cArr != null) {
-                for (i in 0 until cArr.length()) condemnedIds.add(cArr.getString(i))
-            }
-
-            val condemnedTimers = mutableMapOf<String, Int>()
-            val ctObj = root.optJSONObject("condemnedTimers")
-            if (ctObj != null) {
-                val keys = ctObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    condemnedTimers[k] = ctObj.getInt(k)
-                }
-            }
-
-            val inquisitorTimers = mutableMapOf<String, Int>()
-            val itObj = root.optJSONObject("inquisitorCooldownTimers")
-            if (itObj != null) {
-                val keys = itObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    inquisitorTimers[k] = itObj.getInt(k)
-                }
-            }
-
-            val condemnedInqCoords = mutableSetOf<Coordinate>()
-            val ciArr = root.optJSONArray("condemnedInquisitorCoords")
-            if (ciArr != null) {
-                for (i in 0 until ciArr.length()) {
-                    Coordinate.fromNotation(ciArr.getString(i))?.let { condemnedInqCoords.add(it) }
-                }
-            }
-
-            val posHist = mutableMapOf<String, Int>()
-            val phObj = root.optJSONObject("positionHistory")
-            if (phObj != null) {
-                val keys = phObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    posHist[k] = phObj.getInt(k)
-                }
-            }
-
-            val moves = mutableListOf<Move>()
-            val movesArr = root.optJSONArray("moveHistory")
-            if (movesArr != null) {
-                for (i in 0 until movesArr.length()) {
-                    jsonToMove(movesArr.getJSONObject(i))?.let { moves.add(it) }
-                }
-            }
-
-            val logs = mutableListOf<GameLogEntry>()
-            val logsArr = root.optJSONArray("gameLogs")
-            if (logsArr != null) {
-                for (i in 0 until logsArr.length()) {
-                    val obj = logsArr.getJSONObject(i)
-                    logs.add(
-                        GameLogEntry(
-                            id = obj.optString("id"),
-                            moveNumber = obj.optInt("moveNumber", 1),
-                            faction = Faction.valueOf(obj.optString("faction", Faction.WHITE.name)),
-                            eventType = GameLogEventType.valueOf(obj.optString("eventType", GameLogEventType.MOVE.name)),
-                            notation = obj.optString("notation", ""),
-                            description = obj.optString("description", ""),
-                            timestamp = obj.optLong("timestamp", 0L)
-                        )
-                    )
-                }
-            }
-
-            GameState(
-                board = board,
-                activeFaction = activeFaction,
-                whiteSeals = whiteSeals,
-                blackSeals = blackSeals,
-                barracksPool = barracksPool,
-                capturedWhitePieces = capturedWhite,
-                capturedBlackPieces = capturedBlack,
-                condemnedPieceIds = condemnedIds,
-                condemnedTimers = condemnedTimers,
-                inquisitorCooldownTimers = inquisitorTimers,
-                condemnedInquisitorCoords = condemnedInqCoords,
-                pendingBonusMoveCoord = bonusCoord,
-                illusionistSmokeCoord = smokeCoord,
-                illusionistSmokeTurnsRemaining = smokeTurns,
-                isTournamentMimicMode = isTournamentMimicMode,
-                moveHistory = moves,
-                halfMoveClock = halfMoveClock,
-                lowMomentumHalfMoveClock = lowMomentumHalfMoveClock,
-                fullMoveCount = fullMoveCount,
-                positionHistory = posHist,
-                status = status,
-                winner = winner,
-                statusMessage = statusMessage,
-                insufficientMaterialBountiesGiven = bounties,
-                gameLogs = logs
-            )
-        } catch (_: Exception) {
-            null
+        val board = mutableMapOf<Coordinate, Piece>()
+        val boardArr = root.getJSONArray("board")
+        for (i in 0 until boardArr.length()) {
+            val item = boardArr.getJSONObject(i)
+            val coord = Coordinate(item.getInt("f"), item.getInt("r"))
+            val piece = deserializePiece(item.getJSONObject("p"))
+            board[coord] = piece
         }
-    }
 
-    private fun pieceToJson(piece: Piece): JSONObject = JSONObject().apply {
-        put("id", piece.id)
-        put("type", piece.type.name)
-        put("faction", piece.faction.name)
-        put("isPromoted", piece.isPromoted)
-        put("isCondemned", piece.isCondemned)
-        put("transformedType", piece.transformedType?.name ?: "")
-        put("stationaryTurnsRemaining", piece.stationaryTurnsRemaining)
-    }
+        val activeFaction = Faction.valueOf(root.getString("activeFaction"))
+        val whiteSeals = root.optInt("whiteSeals", Coordinate.MAX_SEALS)
+        val blackSeals = root.optInt("blackSeals", Coordinate.MAX_SEALS)
 
-    private fun jsonToPiece(obj: JSONObject): Piece {
-        val tName = obj.optString("transformedType", "")
-        val transformed = if (tName.isNotBlank()) PieceType.entries.find { it.name == tName } else null
-        return Piece(
-            id = obj.getString("id"),
-            type = PieceType.valueOf(obj.getString("type")),
-            faction = Faction.valueOf(obj.getString("faction")),
-            isPromoted = obj.optBoolean("isPromoted", false),
-            isCondemned = obj.optBoolean("isCondemned", false),
-            transformedType = transformed,
-            stationaryTurnsRemaining = obj.optInt("stationaryTurnsRemaining", 0)
+        val barracksPool = mutableMapOf<PieceType, Int>()
+        val poolObj = root.getJSONObject("barracksPool")
+        poolObj.keys().forEach { key ->
+            barracksPool[PieceType.valueOf(key)] = poolObj.getInt(key)
+        }
+
+        val moveHistory = mutableListOf<Move>()
+        val movesArr = root.optJSONArray("moveHistory")
+        if (movesArr != null) {
+            for (i in 0 until movesArr.length()) {
+                moveHistory.add(deserializeMove(movesArr.getJSONObject(i)))
+            }
+        }
+
+        val gameLogs = mutableListOf<GameLogEntry>()
+        val logsArr = root.optJSONArray("gameLogs")
+        if (logsArr != null) {
+            for (i in 0 until logsArr.length()) {
+                gameLogs.add(deserializeLog(logsArr.getJSONObject(i)))
+            }
+        }
+
+        val capW = mutableListOf<Piece>()
+        val capWArr = root.optJSONArray("capturedWhitePieces")
+        if (capWArr != null) {
+            for (i in 0 until capWArr.length()) capW.add(deserializePiece(capWArr.getJSONObject(i)))
+        }
+
+        val capB = mutableListOf<Piece>()
+        val capBArr = root.optJSONArray("capturedBlackPieces")
+        if (capBArr != null) {
+            for (i in 0 until capBArr.length()) capB.add(deserializePiece(capBArr.getJSONObject(i)))
+        }
+
+        val condemnedTimers = mutableMapOf<String, Int>()
+        root.optJSONObject("condemnedTimers")?.let { obj ->
+            obj.keys().forEach { k -> condemnedTimers[k] = obj.getInt(k) }
+        }
+
+        val inqTimers = mutableMapOf<String, Int>()
+        root.optJSONObject("inquisitorCooldownTimers")?.let { obj ->
+            obj.keys().forEach { k -> inqTimers[k] = obj.getInt(k) }
+        }
+
+        val pendingBonus = if (root.has("pendingBonusMoveCoord")) deserializeCoord(root.getJSONObject("pendingBonusMoveCoord")) else null
+        val smokeCoord = if (root.has("illusionistSmokeCoord")) deserializeCoord(root.getJSONObject("illusionistSmokeCoord")) else null
+        val smokeTurns = root.optInt("illusionistSmokeTurnsRemaining", 0)
+
+        val status = GameStatus.valueOf(root.optString("status", GameStatus.IN_PROGRESS.name))
+        val winner = if (root.has("winner")) Faction.valueOf(root.getString("winner")) else null
+        val statusMsg = root.optString("statusMessage", "${activeFaction.displayName}'s Turn")
+        val mimicMode = root.optBoolean("isTournamentMimicMode", true)
+        val halfMove = root.optInt("halfMoveClock", 0)
+        val lowMom = root.optInt("lowMomentumHalfMoveClock", 0)
+
+        val posHist = mutableMapOf<String, Int>()
+        root.optJSONObject("positionHistory")?.let { obj ->
+            obj.keys().forEach { k -> posHist[k] = obj.getInt(k) }
+        }
+
+        val bounties = root.optInt("insufficientMaterialBountiesGiven", 0)
+        val lastMove = if (root.has("lastMove")) deserializeMove(root.getJSONObject("lastMove")) else null
+
+        val activeMines = mutableListOf<FrontierMine>()
+        root.optJSONArray("activeMines")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val mObj = arr.getJSONObject(i)
+                activeMines.add(
+                    FrontierMine(
+                        coord = deserializeCoord(mObj.getJSONObject("coord")),
+                        faction = Faction.valueOf(mObj.getString("faction"))
+                    )
+                )
+            }
+        }
+        val frontierTidesEnabled = root.optBoolean("frontierTidesEnabled", true)
+        val goldenTideClaimedCycles = mutableSetOf<String>()
+        root.optJSONArray("goldenTideClaimedCycles")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                goldenTideClaimedCycles.add(arr.getString(i))
+            }
+        }
+
+        return GameState(
+            board = board,
+            activeFaction = activeFaction,
+            whiteSeals = whiteSeals,
+            blackSeals = blackSeals,
+            barracksPool = barracksPool,
+            moveHistory = moveHistory,
+            gameLogs = gameLogs,
+            capturedWhitePieces = capW,
+            capturedBlackPieces = capB,
+            condemnedTimers = condemnedTimers,
+            inquisitorCooldownTimers = inqTimers,
+            pendingBonusMoveCoord = pendingBonus,
+            illusionistSmokeCoord = smokeCoord,
+            illusionistSmokeTurnsRemaining = smokeTurns,
+            status = status,
+            winner = winner,
+            statusMessage = statusMsg,
+            isTournamentMimicMode = mimicMode,
+            halfMoveClock = halfMove,
+            lowMomentumHalfMoveClock = lowMom,
+            positionHistory = posHist,
+            insufficientMaterialBountiesGiven = bounties,
+            lastMove = lastMove,
+            activeMines = activeMines,
+            frontierTidesEnabled = frontierTidesEnabled,
+            goldenTideClaimedCycles = goldenTideClaimedCycles
         )
     }
 
-    private fun moveToJson(move: Move): JSONObject = JSONObject().apply {
-        put("isCheck", move.isCheck)
-        put("isCheckmate", move.isCheckmate)
-        when (move) {
-            is Move.StandardMove -> {
-                put("kind", "StandardMove")
-                put("from", move.from.notation)
-                put("to", move.to.notation)
-                put("piece", pieceToJson(move.piece))
-                put("isPromotion", move.isPromotion)
-            }
-            is Move.CaptureMove -> {
-                put("kind", "CaptureMove")
-                put("from", move.from.notation)
-                put("to", move.to.notation)
-                put("piece", pieceToJson(move.piece))
-                put("capturedPiece", pieceToJson(move.capturedPiece))
-                put("isPromotion", move.isPromotion)
-            }
-            is Move.DropMove -> {
-                put("kind", "DropMove")
-                put("to", move.to.notation)
-                put("pieceType", move.pieceType.name)
-                put("faction", move.faction.name)
-            }
-            is Move.IllusionistSwap -> {
-                put("kind", "IllusionistSwap")
-                put("from", move.from.notation)
-                put("targetCoord", move.targetCoord.notation)
-                put("illusionistPiece", pieceToJson(move.illusionistPiece))
-                put("targetPiece", pieceToJson(move.targetPiece))
-            }
-            is Move.RangerVolley -> {
-                put("kind", "RangerVolley")
-                put("rangerCoord", move.rangerCoord.notation)
-                put("targetCoord", move.targetCoord.notation)
-                put("rangerPiece", pieceToJson(move.rangerPiece))
-                put("capturedPiece", pieceToJson(move.capturedPiece))
-            }
-            is Move.ZealotBloodlust -> {
-                put("kind", "ZealotBloodlust")
-                put("from", move.from.notation)
-                put("captureCoord", move.captureCoord.notation)
-                put("bonusCoord", move.bonusCoord.notation)
-                put("zealotPiece", pieceToJson(move.zealotPiece))
-                put("capturedPiece", pieceToJson(move.capturedPiece))
-                move.bonusVictim?.let { put("bonusVictim", pieceToJson(it)) }
-            }
-            is Move.GolemPush -> {
-                put("kind", "GolemPush")
-                put("from", move.from.notation)
-                put("enemyCoord", move.enemyCoord.notation)
-                put("pushedCoord", move.pushedCoord?.notation ?: "")
-                put("golemPiece", pieceToJson(move.golemPiece))
-                put("pushedPiece", pieceToJson(move.pushedPiece))
-                put("isCrushCapture", move.isCrushCapture)
-            }
-            is Move.DervishCleave -> {
-                put("kind", "DervishCleave")
-                put("from", move.from.notation)
-                put("to", move.to.notation)
-                put("dervishPiece", pieceToJson(move.dervishPiece))
-                put("cleavedPieces", JSONArray().apply {
-                    move.cleavedPieces.forEach { (c, p) ->
-                        put(JSONObject().apply {
-                            put("coord", c.notation)
-                            put("piece", pieceToJson(p))
-                        })
-                    }
-                })
-            }
-            is Move.NecromancerRaise -> {
-                put("kind", "NecromancerRaise")
-                put("necromancerCoord", move.necromancerCoord.notation)
-                put("spawnCoord", move.spawnCoord.notation)
-                put("necromancerPiece", pieceToJson(move.necromancerPiece))
-                put("spawnedPiece", pieceToJson(move.spawnedPiece))
-            }
-            is Move.DragoonImpale -> {
-                put("kind", "DragoonImpale")
-                put("from", move.from.notation)
-                put("landingCoord", move.landingCoord.notation)
-                put("dragoonPiece", pieceToJson(move.dragoonPiece))
-                put("impaledPieces", JSONArray().apply {
-                    move.impaledPieces.forEach { (c, p) ->
-                        put(JSONObject().apply {
-                            put("coord", c.notation)
-                            put("piece", pieceToJson(p))
-                        })
-                    }
-                })
-            }
-            is Move.AlmightyTransform -> {
-                put("kind", "AlmightyTransform")
-                put("coord", move.coord.notation)
-                put("almightyPiece", pieceToJson(move.almightyPiece))
-                put("targetType", move.targetType?.name ?: "")
-            }
-            is Move.PassBonusMove -> {
-                put("kind", "PassBonusMove")
-                put("coord", move.coord.notation)
-                put("faction", move.faction.name)
-            }
-        }
+    private fun serializeCoord(c: Coordinate): JSONObject = JSONObject().apply {
+        put("f", c.file)
+        put("r", c.rank)
     }
 
-    private fun jsonToMove(obj: JSONObject): Move? {
-        val isCheck = obj.optBoolean("isCheck", false)
-        val isCheckmate = obj.optBoolean("isCheckmate", false)
-        return when (obj.optString("kind")) {
+    private fun deserializeCoord(obj: JSONObject): Coordinate = Coordinate(obj.getInt("f"), obj.getInt("r"))
+
+    private fun serializePiece(p: Piece): JSONObject = JSONObject().apply {
+        put("id", p.id)
+        put("type", p.type.name)
+        put("faction", p.faction.name)
+        put("isPromoted", p.isPromoted)
+        p.transformedType?.let { put("transformedType", it.name) }
+        put("stationaryTurns", p.stationaryTurnsRemaining)
+        put("isCondemned", p.isCondemned)
+    }
+
+    private fun deserializePiece(obj: JSONObject): Piece = Piece(
+        id = obj.getString("id"),
+        type = PieceType.valueOf(obj.getString("type")),
+        faction = Faction.valueOf(obj.getString("faction")),
+        isPromoted = obj.optBoolean("isPromoted", false),
+        transformedType = if (obj.has("transformedType")) PieceType.valueOf(obj.getString("transformedType")) else null,
+        stationaryTurnsRemaining = obj.optInt("stationaryTurns", 0),
+        isCondemned = obj.optBoolean("isCondemned", false)
+    )
+
+    private fun serializeMove(m: Move): JSONObject {
+        val obj = JSONObject()
+        when (m) {
+            is Move.StandardMove -> {
+                obj.put("kind", "StandardMove")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("to", serializeCoord(m.to))
+                obj.put("piece", serializePiece(m.piece))
+                obj.put("isPromo", m.isPromotion)
+            }
+            is Move.CaptureMove -> {
+                obj.put("kind", "CaptureMove")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("to", serializeCoord(m.to))
+                obj.put("piece", serializePiece(m.piece))
+                obj.put("captured", serializePiece(m.capturedPiece))
+                obj.put("isPromo", m.isPromotion)
+            }
+            is Move.DropMove -> {
+                obj.put("kind", "DropMove")
+                obj.put("to", serializeCoord(m.to))
+                obj.put("pieceType", m.pieceType.name)
+                obj.put("faction", m.faction.name)
+            }
+            is Move.RangerVolley -> {
+                obj.put("kind", "RangerVolley")
+                obj.put("rangerCoord", serializeCoord(m.rangerCoord))
+                obj.put("targetCoord", serializeCoord(m.targetCoord))
+                obj.put("rangerPiece", serializePiece(m.rangerPiece))
+                obj.put("capturedPiece", serializePiece(m.capturedPiece))
+            }
+            is Move.ZealotBloodlust -> {
+                obj.put("kind", "ZealotBloodlust")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("captureCoord", serializeCoord(m.captureCoord))
+                obj.put("bonusCoord", serializeCoord(m.bonusCoord))
+                obj.put("zealotPiece", serializePiece(m.zealotPiece))
+                obj.put("capturedPiece", serializePiece(m.capturedPiece))
+                m.bonusVictim?.let { obj.put("bonusVictim", serializePiece(it)) }
+            }
+            is Move.TrebuchetBombard -> {
+                obj.put("kind", "TrebuchetBombard")
+                obj.put("trebCoord", serializeCoord(m.trebuchetCoord))
+                val zArr = JSONArray()
+                m.targetZoneCoords.forEach { zArr.put(serializeCoord(it)) }
+                obj.put("zone", zArr)
+                obj.put("trebPiece", serializePiece(m.trebuchetPiece))
+                val cArr = JSONArray()
+                m.capturedPieces.forEach { cArr.put(serializePiece(it)) }
+                obj.put("captured", cArr)
+            }
+            is Move.IllusionistSwap -> {
+                obj.put("kind", "IllusionistSwap")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("targetCoord", serializeCoord(m.targetCoord))
+                obj.put("ilPiece", serializePiece(m.illusionistPiece))
+                obj.put("targetPiece", serializePiece(m.targetPiece))
+            }
+            is Move.GolemPush -> {
+                obj.put("kind", "GolemPush")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("enemyCoord", serializeCoord(m.enemyCoord))
+                m.pushedCoord?.let { obj.put("pushedCoord", serializeCoord(it)) }
+                obj.put("golemPiece", serializePiece(m.golemPiece))
+                obj.put("pushedPiece", serializePiece(m.pushedPiece))
+                obj.put("isCrush", m.isCrushCapture)
+            }
+            is Move.DervishCleave -> {
+                obj.put("kind", "DervishCleave")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("to", serializeCoord(m.to))
+                obj.put("dervishPiece", serializePiece(m.dervishPiece))
+                val cArr = JSONArray()
+                m.cleavedPieces.forEach { (coord, p) ->
+                    cArr.put(JSONObject().apply {
+                        put("c", serializeCoord(coord))
+                        put("p", serializePiece(p))
+                    })
+                }
+                obj.put("cleavedPieces", cArr)
+            }
+            is Move.NecromancerRaise -> {
+                obj.put("kind", "NecromancerRaise")
+                obj.put("necroCoord", serializeCoord(m.necromancerCoord))
+                obj.put("spawnCoord", serializeCoord(m.spawnCoord))
+                obj.put("necroPiece", serializePiece(m.necromancerPiece))
+                obj.put("spawnedPiece", serializePiece(m.spawnedPiece))
+            }
+            is Move.DragoonImpale -> {
+                obj.put("kind", "DragoonImpale")
+                obj.put("from", serializeCoord(m.from))
+                obj.put("landingCoord", serializeCoord(m.landingCoord))
+                obj.put("dragoonPiece", serializePiece(m.dragoonPiece))
+                val iArr = JSONArray()
+                m.impaledPieces.forEach { (coord, p) ->
+                    iArr.put(JSONObject().apply {
+                        put("c", serializeCoord(coord))
+                        put("p", serializePiece(p))
+                    })
+                }
+                obj.put("impaledPieces", iArr)
+            }
+            is Move.AlmightyTransform -> {
+                obj.put("kind", "AlmightyTransform")
+                obj.put("coord", serializeCoord(m.coord))
+                obj.put("almightyPiece", serializePiece(m.almightyPiece))
+                m.targetType?.let { obj.put("targetType", it.name) }
+            }
+            is Move.PassBonusMove -> {
+                obj.put("kind", "PassBonusMove")
+                obj.put("coord", serializeCoord(m.coord))
+                obj.put("faction", m.faction.name)
+            }
+            is Move.PlantMine -> {
+                obj.put("kind", "PlantMine")
+                obj.put("sapperCoord", serializeCoord(m.sapperCoord))
+                obj.put("mineCoord", serializeCoord(m.mineCoord))
+                obj.put("sapperPiece", serializePiece(m.sapperPiece))
+            }
+            is Move.DetonateMine -> {
+                obj.put("kind", "DetonateMine")
+                obj.put("sapperCoord", serializeCoord(m.sapperCoord))
+                obj.put("mineCoord", serializeCoord(m.mineCoord))
+                obj.put("sapperPiece", serializePiece(m.sapperPiece))
+                val dArr = JSONArray()
+                m.detonatedPieces.forEach { (coord, p) ->
+                    dArr.put(JSONObject().apply {
+                        put("c", serializeCoord(coord))
+                        put("p", serializePiece(p))
+                    })
+                }
+                obj.put("detonatedPieces", dArr)
+            }
+            is Move.CommandReposition -> {
+                obj.put("kind", "CommandReposition")
+                obj.put("commanderCoord", serializeCoord(m.commanderCoord))
+                obj.put("targetCoord", serializeCoord(m.targetCoord))
+                obj.put("destinationCoord", serializeCoord(m.destinationCoord))
+                obj.put("commanderPiece", serializePiece(m.commanderPiece))
+                obj.put("targetPiece", serializePiece(m.targetPiece))
+            }
+        }
+        return obj
+    }
+
+    private fun deserializeMove(obj: JSONObject): Move {
+        return when (obj.getString("kind")) {
             "StandardMove" -> Move.StandardMove(
-                from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                to = Coordinate.fromNotation(obj.getString("to")) ?: return null,
-                piece = jsonToPiece(obj.getJSONObject("piece")),
-                isPromotion = obj.optBoolean("isPromotion", false),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                from = deserializeCoord(obj.getJSONObject("from")),
+                to = deserializeCoord(obj.getJSONObject("to")),
+                piece = deserializePiece(obj.getJSONObject("piece")),
+                isPromotion = obj.optBoolean("isPromo", false)
             )
             "CaptureMove" -> Move.CaptureMove(
-                from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                to = Coordinate.fromNotation(obj.getString("to")) ?: return null,
-                piece = jsonToPiece(obj.getJSONObject("piece")),
-                capturedPiece = jsonToPiece(obj.getJSONObject("capturedPiece")),
-                isPromotion = obj.optBoolean("isPromotion", false),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                from = deserializeCoord(obj.getJSONObject("from")),
+                to = deserializeCoord(obj.getJSONObject("to")),
+                piece = deserializePiece(obj.getJSONObject("piece")),
+                capturedPiece = deserializePiece(obj.getJSONObject("captured")),
+                isPromotion = obj.optBoolean("isPromo", false)
             )
             "DropMove" -> Move.DropMove(
-                to = Coordinate.fromNotation(obj.getString("to")) ?: return null,
+                to = deserializeCoord(obj.getJSONObject("to")),
                 pieceType = PieceType.valueOf(obj.getString("pieceType")),
-                faction = Faction.valueOf(obj.getString("faction")),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
-            )
-            "IllusionistSwap" -> Move.IllusionistSwap(
-                from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                targetCoord = Coordinate.fromNotation(obj.getString("targetCoord")) ?: return null,
-                illusionistPiece = jsonToPiece(obj.getJSONObject("illusionistPiece")),
-                targetPiece = jsonToPiece(obj.getJSONObject("targetPiece")),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                faction = Faction.valueOf(obj.getString("faction"))
             )
             "RangerVolley" -> Move.RangerVolley(
-                rangerCoord = Coordinate.fromNotation(obj.getString("rangerCoord")) ?: return null,
-                targetCoord = Coordinate.fromNotation(obj.getString("targetCoord")) ?: return null,
-                rangerPiece = jsonToPiece(obj.getJSONObject("rangerPiece")),
-                capturedPiece = jsonToPiece(obj.getJSONObject("capturedPiece")),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                rangerCoord = deserializeCoord(obj.getJSONObject("rangerCoord")),
+                targetCoord = deserializeCoord(obj.getJSONObject("targetCoord")),
+                rangerPiece = deserializePiece(obj.getJSONObject("rangerPiece")),
+                capturedPiece = deserializePiece(obj.getJSONObject("capturedPiece"))
             )
             "ZealotBloodlust" -> Move.ZealotBloodlust(
-                from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                captureCoord = Coordinate.fromNotation(obj.getString("captureCoord")) ?: return null,
-                bonusCoord = Coordinate.fromNotation(obj.getString("bonusCoord")) ?: return null,
-                zealotPiece = jsonToPiece(obj.getJSONObject("zealotPiece")),
-                capturedPiece = jsonToPiece(obj.getJSONObject("capturedPiece")),
-                bonusVictim = obj.optJSONObject("bonusVictim")?.let { jsonToPiece(it) },
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                from = deserializeCoord(obj.getJSONObject("from")),
+                captureCoord = deserializeCoord(obj.getJSONObject("captureCoord")),
+                bonusCoord = deserializeCoord(obj.getJSONObject("bonusCoord")),
+                zealotPiece = deserializePiece(obj.getJSONObject("zealotPiece")),
+                capturedPiece = deserializePiece(obj.getJSONObject("capturedPiece")),
+                bonusVictim = if (obj.has("bonusVictim")) deserializePiece(obj.getJSONObject("bonusVictim")) else null
+            )
+            "TrebuchetBombard" -> {
+                val zArr = obj.getJSONArray("zone")
+                val zones = (0 until zArr.length()).map { deserializeCoord(zArr.getJSONObject(it)) }
+                val cArr = obj.getJSONArray("captured")
+                val caps = (0 until cArr.length()).map { deserializePiece(cArr.getJSONObject(it)) }
+                Move.TrebuchetBombard(
+                    trebuchetCoord = deserializeCoord(obj.getJSONObject("trebCoord")),
+                    targetZoneCoords = zones,
+                    trebuchetPiece = deserializePiece(obj.getJSONObject("trebPiece")),
+                    capturedPieces = caps
+                )
+            }
+            "IllusionistSwap" -> Move.IllusionistSwap(
+                from = deserializeCoord(obj.getJSONObject("from")),
+                targetCoord = deserializeCoord(obj.getJSONObject("targetCoord")),
+                illusionistPiece = deserializePiece(obj.getJSONObject("ilPiece")),
+                targetPiece = deserializePiece(obj.getJSONObject("targetPiece"))
             )
             "GolemPush" -> Move.GolemPush(
-                from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                enemyCoord = Coordinate.fromNotation(obj.getString("enemyCoord")) ?: return null,
-                pushedCoord = obj.optString("pushedCoord", "").let { if (it.isNotBlank()) Coordinate.fromNotation(it) else null },
-                golemPiece = jsonToPiece(obj.getJSONObject("golemPiece")),
-                pushedPiece = jsonToPiece(obj.getJSONObject("pushedPiece")),
-                isCrushCapture = obj.optBoolean("isCrushCapture", false),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                from = deserializeCoord(obj.getJSONObject("from")),
+                enemyCoord = deserializeCoord(obj.getJSONObject("enemyCoord")),
+                pushedCoord = if (obj.has("pushedCoord")) deserializeCoord(obj.getJSONObject("pushedCoord")) else null,
+                golemPiece = deserializePiece(obj.getJSONObject("golemPiece")),
+                pushedPiece = deserializePiece(obj.getJSONObject("pushedPiece")),
+                isCrushCapture = obj.optBoolean("isCrush", false)
             )
             "DervishCleave" -> {
-                val list = mutableListOf<Pair<Coordinate, Piece>>()
-                val arr = obj.optJSONArray("cleavedPieces")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val el = arr.getJSONObject(i)
-                        val c = Coordinate.fromNotation(el.getString("coord")) ?: continue
-                        list.add(c to jsonToPiece(el.getJSONObject("piece")))
-                    }
+                val cArr = obj.getJSONArray("cleavedPieces")
+                val cleaved = (0 until cArr.length()).map { idx ->
+                    val item = cArr.getJSONObject(idx)
+                    deserializeCoord(item.getJSONObject("c")) to deserializePiece(item.getJSONObject("p"))
                 }
                 Move.DervishCleave(
-                    from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                    to = Coordinate.fromNotation(obj.getString("to")) ?: return null,
-                    dervishPiece = jsonToPiece(obj.getJSONObject("dervishPiece")),
-                    cleavedPieces = list,
-                    isCheck = isCheck,
-                    isCheckmate = isCheckmate
+                    from = deserializeCoord(obj.getJSONObject("from")),
+                    to = deserializeCoord(obj.getJSONObject("to")),
+                    dervishPiece = deserializePiece(obj.getJSONObject("dervishPiece")),
+                    cleavedPieces = cleaved
                 )
             }
             "NecromancerRaise" -> Move.NecromancerRaise(
-                necromancerCoord = Coordinate.fromNotation(obj.getString("necromancerCoord")) ?: return null,
-                spawnCoord = Coordinate.fromNotation(obj.getString("spawnCoord")) ?: return null,
-                necromancerPiece = jsonToPiece(obj.getJSONObject("necromancerPiece")),
-                spawnedPiece = jsonToPiece(obj.getJSONObject("spawnedPiece")),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+                necromancerCoord = deserializeCoord(obj.getJSONObject("necroCoord")),
+                spawnCoord = deserializeCoord(obj.getJSONObject("spawnCoord")),
+                necromancerPiece = deserializePiece(obj.getJSONObject("necroPiece")),
+                spawnedPiece = deserializePiece(obj.getJSONObject("spawnedPiece"))
             )
             "DragoonImpale" -> {
-                val list = mutableListOf<Pair<Coordinate, Piece>>()
-                val arr = obj.optJSONArray("impaledPieces")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val el = arr.getJSONObject(i)
-                        val c = Coordinate.fromNotation(el.getString("coord")) ?: continue
-                        list.add(c to jsonToPiece(el.getJSONObject("piece")))
-                    }
+                val iArr = obj.getJSONArray("impaledPieces")
+                val impaled = (0 until iArr.length()).map { idx ->
+                    val item = iArr.getJSONObject(idx)
+                    deserializeCoord(item.getJSONObject("c")) to deserializePiece(item.getJSONObject("p"))
                 }
                 Move.DragoonImpale(
-                    from = Coordinate.fromNotation(obj.getString("from")) ?: return null,
-                    landingCoord = Coordinate.fromNotation(obj.getString("landingCoord")) ?: return null,
-                    dragoonPiece = jsonToPiece(obj.getJSONObject("dragoonPiece")),
-                    impaledPieces = list,
-                    isCheck = isCheck,
-                    isCheckmate = isCheckmate
+                    from = deserializeCoord(obj.getJSONObject("from")),
+                    landingCoord = deserializeCoord(obj.getJSONObject("landingCoord")),
+                    dragoonPiece = deserializePiece(obj.getJSONObject("dragoonPiece")),
+                    impaledPieces = impaled
                 )
             }
-            "AlmightyTransform" -> {
-                val targetName = obj.optString("targetType", "")
-                val targetType = if (targetName.isNotBlank()) PieceType.entries.find { it.name == targetName } else null
-                Move.AlmightyTransform(
-                    coord = Coordinate.fromNotation(obj.getString("coord")) ?: return null,
-                    almightyPiece = jsonToPiece(obj.getJSONObject("almightyPiece")),
-                    targetType = targetType,
-                    isCheck = isCheck,
-                    isCheckmate = isCheckmate
-                )
-            }
-            "PassBonusMove" -> Move.PassBonusMove(
-                coord = Coordinate.fromNotation(obj.getString("coord")) ?: return null,
-                faction = Faction.valueOf(obj.getString("faction")),
-                isCheck = isCheck,
-                isCheckmate = isCheckmate
+            "AlmightyTransform" -> Move.AlmightyTransform(
+                coord = deserializeCoord(obj.getJSONObject("coord")),
+                almightyPiece = deserializePiece(obj.getJSONObject("almightyPiece")),
+                targetType = if (obj.has("targetType")) PieceType.valueOf(obj.getString("targetType")) else null
             )
-            else -> null
+            "PassBonusMove" -> Move.PassBonusMove(
+                coord = deserializeCoord(obj.getJSONObject("coord")),
+                faction = Faction.valueOf(obj.getString("faction"))
+            )
+            "PlantMine" -> Move.PlantMine(
+                sapperCoord = deserializeCoord(obj.getJSONObject("sapperCoord")),
+                mineCoord = deserializeCoord(obj.getJSONObject("mineCoord")),
+                sapperPiece = deserializePiece(obj.getJSONObject("sapperPiece"))
+            )
+            "DetonateMine" -> {
+                val dArr = obj.getJSONArray("detonatedPieces")
+                val dets = (0 until dArr.length()).map { idx ->
+                    val item = dArr.getJSONObject(idx)
+                    deserializeCoord(item.getJSONObject("c")) to deserializePiece(item.getJSONObject("p"))
+                }
+                Move.DetonateMine(
+                    sapperCoord = deserializeCoord(obj.getJSONObject("sapperCoord")),
+                    mineCoord = deserializeCoord(obj.getJSONObject("mineCoord")),
+                    sapperPiece = deserializePiece(obj.getJSONObject("sapperPiece")),
+                    detonatedPieces = dets
+                )
+            }
+            "CommandReposition" -> Move.CommandReposition(
+                commanderCoord = deserializeCoord(obj.getJSONObject("commanderCoord")),
+                targetCoord = deserializeCoord(obj.getJSONObject("targetCoord")),
+                destinationCoord = deserializeCoord(obj.getJSONObject("destinationCoord")),
+                commanderPiece = deserializePiece(obj.getJSONObject("commanderPiece")),
+                targetPiece = deserializePiece(obj.getJSONObject("targetPiece"))
+            )
+            else -> throw IllegalArgumentException("Unknown move kind")
         }
     }
+
+    private fun serializeLog(log: GameLogEntry): JSONObject = JSONObject().apply {
+        put("id", log.id)
+        put("moveNumber", log.moveNumber)
+        put("faction", log.faction.name)
+        put("eventType", log.eventType.name)
+        put("notation", log.notation)
+        put("description", log.description)
+        put("timestamp", log.timestamp)
+    }
+
+    private fun deserializeLog(obj: JSONObject): GameLogEntry = GameLogEntry(
+        id = obj.getString("id"),
+        moveNumber = obj.getInt("moveNumber"),
+        faction = Faction.valueOf(obj.getString("faction")),
+        eventType = GameLogEventType.valueOf(obj.getString("eventType")),
+        notation = obj.getString("notation"),
+        description = obj.getString("description"),
+        timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+    )
 }

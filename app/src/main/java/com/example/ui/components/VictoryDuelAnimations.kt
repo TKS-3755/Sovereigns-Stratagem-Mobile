@@ -115,10 +115,10 @@ fun BoardVictoryDuelOverlay(
 
     // Find real coordinates on the board
     val winnerCoord = state.board.entries.find { it.value.type == PieceType.SOVEREIGN && it.value.faction == winnerFaction }?.key
-        ?: if (winnerFaction == Faction.WHITE) Coordinate(5, 0) else Coordinate(5, 10)
+        ?: if (winnerFaction == Faction.WHITE) Coordinate(Coordinate.CENTER_FILE, 0) else Coordinate(Coordinate.CENTER_FILE, Coordinate.MAX_INDEX)
 
     val loserCoord = state.board.entries.find { it.value.type == PieceType.SOVEREIGN && it.value.faction == loserFaction }?.key
-        ?: if (loserFaction == Faction.WHITE) Coordinate(5, 0) else Coordinate(5, 10)
+        ?: if (loserFaction == Faction.WHITE) Coordinate(Coordinate.CENTER_FILE, 0) else Coordinate(Coordinate.CENTER_FILE, Coordinate.MAX_INDEX)
 
     val winnerAnimKind = if (winnerFaction == Faction.WHITE) {
         AnimationKind.HOLY_ENTHRONEMENT
@@ -162,12 +162,13 @@ fun BoardVictoryDuelOverlay(
     ) {
         val boardW = size.width
         val boardH = size.height
-        val cellSize = boardW / 11f
+        val cellSize = boardW / Coordinate.BOARD_SIZE.toFloat()
+        val maxIdx = Coordinate.MAX_INDEX
 
         // Convert coordinate to board center pixel offset
         fun coordToCenter(coord: Coordinate): Offset {
-            val fx = if (isFlipped) 10 - coord.file else coord.file
-            val fy = if (isFlipped) coord.rank else 10 - coord.rank
+            val fx = if (isFlipped) maxIdx - coord.file else coord.file
+            val fy = if (isFlipped) coord.rank else maxIdx - coord.rank
             val cx = (fx + 0.5f) * cellSize + shakeX
             val cy = (fy + 0.5f) * cellSize + shakeY
             return Offset(cx, cy)

@@ -58,7 +58,7 @@ fun CodexScreen(
                             color = BentoPrimary
                         )
                         Text(
-                            text = "Sovereign's Stratagem: Original",
+                            text = "Sovereign's Stratagem • Official 21x21 Expansion",
                             fontSize = 9.sp,
                             color = BentoTextSecondary
                         )
@@ -106,7 +106,7 @@ fun CodexScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("20 Units", fontWeight = FontWeight.Bold, fontSize = 11.5.sp) }
+                    text = { Text("22 Units", fontWeight = FontWeight.Bold, fontSize = 11.5.sp) }
                 )
                 Tab(
                     selected = selectedTab == 1,
@@ -371,22 +371,22 @@ private fun FullGddRulebookTab(onExportRulebook: () -> Unit) {
             GddSectionCard(
                 title = "1. Game Overview & Philosophy",
                 badge = "PHILOSOPHY",
-                content = "Sovereign's Stratagem: Original is a deterministic game of perfect information, spatial control, and dynamic drafting for two players.\n\n" +
-                        "Two rival monarchs stare across the fractured plains. Their standing armies are small, but their treasuries are vast. Victory will not go to the ruler with the largest initial force, but to the one who best adapts to the battlefield by buying the right mercenaries at the exact right moment."
+                content = "Sovereign's Stratagem: Official Edition is a deterministic game of perfect information, spatial control, dynamic drafting, and cyclic river tides for two players.\n\n" +
+                        "Two rival monarchs stare across the fractured 21x21 plains. Their standing armies are disciplined, and their treasuries are vast. Victory will not go to the ruler with the largest brute force, but to the one who best adapts to the battlefield by buying the right mercenaries at the exact right moment and mastering the cyclic Frontier River Tides."
             )
         }
 
         item {
             GddSectionCard(
-                title = "2. Components & Board Zones (11x11 Grid)",
+                title = "2. Components & Board Zones (21x21 Grid)",
                 badge = "COMPONENTS",
-                content = "• 1 Board: 11x11 Square Grid (Coordinates A–K horizontally, 1–11 vertically).\n" +
-                        "• 2 Citadels: Marked 3x3 zones at E1–G3 (Player 1) and E9–G11 (Player 2). Sovereigns must NEVER step outside their Citadel.\n" +
-                        "• 1 Frontier (The River): Row 6, the exact middle row.\n" +
-                        "• Home Territory: Rows 1–5 for Player 1, Rows 7–11 for Player 2.\n" +
-                        "• 18 Base Pieces: 9 White, 9 Black (1 Sovereign, 2 Sentinels, 6 Pikemen per player).\n" +
-                        "• 10 Draft Seals: 5 White, 5 Black.\n" +
-                        "• 64 Mercenary Pieces: 16 Unit Classes (4 identical pieces per class in the shared Barracks pool)."
+                content = "• 1 Board: 21x21 Square Grid (Files A–U horizontally, Ranks 1–21 vertically; center File K).\n" +
+                        "• 2 Citadels (Safeholds): Marked 5x5 zones at I1–M5 (White) and I17–M21 (Black). Sovereigns must NEVER step outside their 5x5 Citadel.\n" +
+                        "• 1 Frontier (The River): The exact middle 3 rows — Rows 10, 11, and 12.\n" +
+                        "• Home Territory: Rows 1–9 for White, Rows 13–21 for Black.\n" +
+                        "• 48 Base Pieces: 24 White, 24 Black (1 Sovereign, 2 Sentinels, 21 Pikemen per player).\n" +
+                        "• 16 Draft Seals: 8 White, 8 Black.\n" +
+                        "• 72 Mercenary Pieces: 18 Mercenary Classes (17 Standard Tournament Units + 1 Shapeshifter, 4 identical pieces per class in the shared 4-class Barracks)."
             )
         }
 
@@ -394,86 +394,116 @@ private fun FullGddRulebookTab(onExportRulebook: () -> Unit) {
             GddSectionCard(
                 title = "3. Starting Formation & Who Plays First",
                 badge = "SETUP",
-                content = "STARTING FORMATION:\n" +
-                        "• Sovereign: Placed at back-center of Citadel (F1 / F11).\n" +
-                        "• Sentinels: Placed flanking Sovereign (E1, G1 / E11, G11).\n" +
-                        "• Pikemen: Placed on alternating squares of 3rd/9th rows (A3, C3, E3, G3, I3, K3 / A9, C9, E9, G9, I9, K9).\n\n" +
-                        "THE BARRACKS:\n" +
-                        "Shuffle the 16 Mercenary classes and draw 3 for the shared pool (4 pieces each).\n\n" +
-                        "WHO PLAYS FIRST:\n" +
-                        "The player with the lowest Elo goes first. If both are equal, the player with fewest recent head-to-head wins plays first. Otherwise, White plays first."
+                content = "THE STARTING FORMATION (24 BASE UNITS PER PLAYER):\n" +
+                        "• Sovereign (M): Dead-center back rank of Citadel (K1 / K21).\n" +
+                        "• Sentinels (E): Flanking the Sovereign (J1, L1 / J21, L21).\n" +
+                        "• Alternating Dual-Row Pikemen (21 per side):\n" +
+                        "  - White Row 2 (even files B,D,F,H,J,L,N,P,R,T) & Row 3 (odd files A,C,E,G,I,K,M,O,Q,S,U).\n" +
+                        "  - Black Row 20 (even files) & Row 19 (odd files).\n" +
+                        "  - Shielded Center File: K3 & K19 begin occupied by Pikemen while K2 & K20 stay open, preventing immediate central-file checks.\n\n" +
+                        "THE BARRACKS (4-CLASS DRAFT POOL):\n" +
+                        "• Official / Tournament Mode: Uses The Mimic (The All Mighty excluded).\n" +
+                        "• Household / Casual Mode: Enables The All Mighty.\n" +
+                        "Draw 4 Mercenary classes (4 pieces each = 16 mercenaries total; default: Cavalry, Artillery, Ranger, Commander).\n\n" +
+                        "THE TREASURY & TURN ORDER:\n" +
+                        "Each player begins with 8 Draft Seals. In Online/Official play, the lower-Elo player plays White first (ties broken by fewest recent head-to-head wins, otherwise White)."
             )
         }
 
         item {
             GddSectionCard(
-                title = "4. Turn Structure & The Draft Economy",
+                title = "4. Frontier River Tides (Mandatory Core Rule)",
+                badge = "RIVER TIDES",
+                content = "Frontier River Tides across Rows 10–12 are a permanent, zero-RNG core rule in every match:\n\n" +
+                        "• Plies 0–29 — Calm Opening: Standard River rules for the first 15 full moves.\n" +
+                        "• Ply 30+ — Infinite 100-Ply Cycle (20 plies per phase):\n" +
+                        "  1. Buff A — Tailwind Relay (Plies 30–49, +100k): Occupying any Frontier square with a non-condemned friendly unit unlocks Call to Arms Draft Drops onto orthogonally adjacent empty River squares. Veterans on Rows 10–12 gain 1-step backward diagonal agility (move & capture).\n" +
+                        "  2. Nerf A — Quicksand Mire (Plies 50–69, +100k): Unbraced units starting their turn on Rows 10–12 are capped to max 1-step movement and cannot fire Artillery screen shots or Ranger Volleys from the River.\n" +
+                        "  3. Buff B — Golden Tide (Plies 70–89, +100k): Unpromoted Pikemen on Rows 10–12 fight with Veteran 1-step horizontal movement & capture. The first Frontier capture or promotion per faction per cycle awards +1 Draft Seal (max 8).\n" +
+                        "  4. Nerf B — Frostlock Current (Plies 90–109, +100k): Unbraced units on Rows 10–12 have active special abilities suppressed, and all Draft Drops onto Rows 10–12 (including Assassin & Tailwind drops) are blocked.\n" +
+                        "  5. Calm Ebbing Break (Plies 110–129, +100k): 20-ply neutral calm interval before Tailwind Relay resumes.\n\n" +
+                        "COMMANDER BRACE COUNTERPLAY: Allies (and the Commander itself) inside a friendly Commander's 3x3 Brace Aura ignore Quicksand Mire and Frostlock Current (unless condemned or Inquisitor-adjacent)."
+            )
+        }
+
+        item {
+            GddSectionCard(
+                title = "5. Turn Structure & Drop Rules",
                 badge = "TURN STRUCTURE",
-                content = "On your turn, you MUST execute exactly ONE of two actions:\n\n" +
-                        "ACTION 1: MANEUVER (Move or Capture)\n" +
-                        "Move one of your pieces on the board according to its unit rules. Capturing permanently removes the enemy piece from the game. No friendly fire.\n\n" +
+                content = "On each turn, the active player executes ONE of two actions:\n\n" +
+                        "ACTION 1: MANEUVER (Move, Capture, or Special Skill)\n" +
+                        "Move one piece, execute a stationary skill (Ranger Volley, Necromancer Raise, Sapper Plant/Detonate, Commander Command Step, Mimic Shapeshift), or Illusionist Swap. Captured pieces are permanently removed (no friendly fire).\n\n" +
                         "ACTION 2: CALL TO ARMS (Draft & Drop)\n" +
-                        "1. Discard 1 Draft Seal (5 seals max per game).\n" +
-                        "2. Choose 1 available Mercenary piece from the shared Barracks pool (4 pieces per class).\n" +
-                        "3. Drop onto any empty square inside your Citadel OR adjacent (3x3 zone) to your Sovereign.\n" +
-                        "   * Exception (Assassin): May drop onto any empty square along Row 6 (Frontier) OR onto back ranks of either army (Row 1 or Row 11).\n" +
-                        "   * Inquisitor Aura: Neither player may draft-and-drop adjacent to any Inquisitor.\n\n" +
-                        "⚠️ INSTANT THREAT RULE:\n" +
-                        "A drop is illegal if the enemy Sovereign would be in check after placement for ANY reason (directly by the dropped unit or indirectly providing a screen)."
+                        "Spend 1 Draft Seal (8 max unless replenished) to place an available Mercenary onto an empty square:\n" +
+                        "• Standard Drops: Any empty square inside your 5x5 Citadel OR 3x3 adjacent to your Sovereign (plus Assassin infiltration or Tailwind Relay River squares).\n" +
+                        "• Instant Threat Rule: Drops that place the enemy Sovereign in immediate check (directly or as an Artillery Screen) are illegal.\n" +
+                        "• Aura & Hazard Locks: Drops cannot land adjacent to any Inquisitor, on an active Sapper Mine, or on Rows 10–12 during Frostlock Current."
             )
         }
 
         item {
             GddSectionCard(
-                title = "5. Base Units & Special Mechanics",
-                badge = "CORE RULES",
-                content = "• 👑 Sovereign (L): Moves 1 square in any direction inside its 3x3 Citadel. Cannot leave Citadel. If attacked only by Falconer, may step into Falconer threat square.\n" +
-                        "• 🛡️ Sentinel (P): Jumps 1-2 squares in home territory only. Cannot be pushed onto/past Row 6 by Golem. Cannot swap with Illusionist if Illusionist is on or beyond Row 6.\n" +
-                        "• 🗡️ Pikeman (F) -> Veteran (V): Promotes only by actively stepping forward onto Row 6 (Frontier) or beyond—never via Illusionist swap.\n" +
-                        "• 🛷 Chariot (R): Moves orthogonally any distance; can be transposed by an Illusionist.\n" +
-                        "• 🪤 Illusionist (I): Transposition has unlimited board range (neither in enemy Citadel). Smoke Bomb: Cannot be captured for 1 turn after swap.\n" +
-                        "• 🦅 Falconer (T): Jumps 3 squares ortho/diag; cannot capture pieces, exerts check. Cannot deliver solitary checkmate!\n" +
-                        "• ⛓️ Inquisitor (Q): 1-turn cooldown. Step of Condemnation holds adjacent pieces for 1 full turn. Regicide: Entering Citadel adjacent to Sovereign wins unless Sovereign can immediately capture it!\n" +
-                        "• 🧱 Golem (G): Pushes enemy; crushes if blocked. Cannot push/crush Sovereign; cannot push Sentinel onto/past Row 6.\n" +
-                        "• 🌪️ Dervish (W): Leaps 2 squares over intervening piece; Cleave instantly captures adjacent enemy Pikemen/Veterans.\n" +
-                        "• 🧛 Necromancer (N): Moves 1-3 squares diagonally. Reanimates captured Pikeman adjacent.\n" +
-                        "• 🪓 Zealot (Z): Bloodlust allows bonus move to empty square OR enemy square to chain kill (capture second piece).\n" +
-                        "• 🧿 The Mimic / All Mighty (M): Tournament Mimic copies Barracks units (2-turn cooldown); Household All Mighty copies any unit (1-turn cooldown)."
+                title = "6. The Base Units (Always in Play)",
+                badge = "BASE UNITS",
+                content = "• 👑 The Sovereign (M): Moves/captures 1 square any direction; strictly confined inside 5x5 Citadel (I1–M5 / I17–M21). Cannot swap with Illusionist unless Illusionist is inside its own Citadel.\n\n" +
+                        "• 🛡️ The Sentinel (E): Moves/captures 1–2 squares diagonally or orthogonally (cannot jump). Sworn to Home Territory (Rows 1–9 / 13–21); can never step onto Frontier Rows 10–12, be pushed/shifted there, or transpose beyond Home Territory.\n\n" +
+                        "• 🗡️ The Pikeman (P) -> Veteran (V): Moves 1 square straight forward; captures 1 square diagonally forward. Promotes permanently to Veteran (V) upon reaching Frontier Rows 10–12 or beyond, gaining 1-step horizontal move/capture (and 1-step backward diagonal agility on the River during Tailwind Relay)."
             )
         }
 
         item {
             GddSectionCard(
-                title = "6. Victory, Stalemate, Momentum & Unwinnable Reset",
+                title = "7A. Barracks Roster: Classes 1–9",
+                badge = "MERCENARIES I",
+                content = "1. 🐎 Cavalry (C): Knight L-leap (2+1), jumping over pieces & mid-path mines.\n" +
+                        "2. 💥 Artillery (A): Slides orthogonally; captures only by jumping over exactly 1 intervening Screen piece (blocked if unbraced in Mire/Frostlock).\n" +
+                        "3. 🛷 Chariot (R): Slides orthogonally any unobstructed distance.\n" +
+                        "4. 🥷 Assassin (K): Moves 1 ortho or 1–2 diag unblocked. May also Draft Drop on Row 1/21 or Frontier Rows 10–12 (outside Frostlock/Inquisitor auras).\n" +
+                        "5. 🪓 Zealot (Z): Moves 1 diag. Bloodlust: upon capture, optionally steps 1 square any direction (empty move or chain kill).\n" +
+                        "6. 🏹 Ranger (S): Moves 1 any dir. Stationary Volley: eliminates an enemy 5 squares orthogonally with clear LOS.\n" +
+                        "7. 🛡️ Hoplite (H): Moves 1 forward or sideways. Frontal Shield Wall: immune to direct frontal vertical captures unless condemned.\n" +
+                        "8. 🦉 Mystic (B): Slides diagonally any distance. Gains an immediate free bonus move when transposed by an Illusionist.\n" +
+                        "9. 🪤 Illusionist (I): Unlimited-range friendly swap (respecting enemy Citadel, Sovereign/Sentinel, Inquisitor & base Mimic locks) + 1-turn Smoke immunity."
+            )
+        }
+
+        item {
+            GddSectionCard(
+                title = "7B. Barracks Roster: Classes 10–18",
+                badge = "MERCENARIES II",
+                content = "10. 🦅 Falconer (T): Jumps 3 squares ortho/diag; exerts Check without capturing (cannot deliver solitary checkmate).\n" +
+                        "11. ⛓️ Inquisitor (Q): Moves 1 any dir (1-turn cooldown). Condemns 3x3 neighbors for 1 turn, blocks Drops/Mines/Brace, and wins by Regicide in enemy Citadel unless Sovereign captures immediately.\n" +
+                        "12. 🧱 Golem (G): Moves 1 ortho; pushes enemy 1 square away (crushes against edge/obstacle or triggers enemy mines; blocked by Commander Brace).\n" +
+                        "13. 🌪️ Dervish (W): Leaps 2 ortho to empty square; Cleaves all adjacent enemy Pikemen/Veterans.\n" +
+                        "14. 🧛 Necromancer (N): Slides 1–3 diag; stationary Raise revives a fallen Pikeman adjacent (up to 21 Pikemen/Veterans on board).\n" +
+                        "15. 🏇 Dragoon (D): Charges 3 ortho to empty square, impaling up to 2 enemies along the path.\n" +
+                        "16. 🔧 Sapper (X): Steps 1 any dir. Stationary Plant Mine places visible non-Citadel mine (max 2/faction) capturing movers/Golem victims (enemy Sappers safely defuse). Stationary Detonate Mine clears 3x3 enemy Pikemen/Veterans (sparing Braced units).\n" +
+                        "17. 🚩 Commander (O): Moves 1 ortho or 1–2 diag unblocked. Passive 3x3 Brace Aura shields allies/self from Mire, Frostlock, Golem Slam, & Shrapnel. Stationary Command Step shifts ally within 2 sq by 1 empty step.\n" +
+                        "18. 🧿 The Mimic (U) / The All Mighty (M): Base 1 ortho (no Sovereign capture/check). Tournament Mimic shifts into Barracks classes (2-turn cooldown); Household All Mighty copies nearly any unit (1-turn cooldown)."
+            )
+        }
+
+        item {
+            GddSectionCard(
+                title = "8. Victory, Stalemate, Momentum & Reset",
                 badge = "VICTORY & DRAWS",
-                content = "1. CHECKMATE (WIN):\n" +
-                        "Delivering an inescapable attack to the enemy Sovereign wins the match.\n\n" +
-                        "2. REGICIDE (INSTANT WIN):\n" +
-                        "An Inquisitor steps into the enemy Citadel adjacent to the enemy Sovereign, provided it is defended or cannot be captured.\n\n" +
-                        "3. RESIGNATION / SURRENDER (WIN):\n" +
-                        "A player may surrender at any time via the game menu, immediately conceding and updating ratings.\n\n" +
-                        "4. STALEMATE (DRAW):\n" +
-                        "If a player is not in check and has no legal moves (including drops), the game ends immediately in a Draw by Stalemate.\n\n" +
-                        "5. THREEFOLD REPETITION (DRAW):\n" +
-                        "If the exact same board position occurs 3 times with the same player to move, an automatic Draw occurs. (Draft seals and Barracks counts are excluded; held piece status is included).\n\n" +
-                        "6. 50-MOVE & 80-MOVE LOW MOMENTUM DRAW:\n" +
-                        "50 moves without capture, draft, or promotion = Draw. 30 moves without capture/draft/river crossing enters Low Momentum; 80 moves = Automatic Draw.\n\n" +
-                        "7. UNWINNABLE GAME RESET (ONCE PER MATCH):\n" +
-                        "If both players lack sufficient material to force checkmate and have 0 seals left, seals reset to 5 and Barracks refills."
+                content = "• CHECKMATE / REGICIDE / RESIGNATION / TIMEOUT: Wins the match.\n" +
+                        "• STALEMATE: Automatic draw if active player is not in check and has no legal maneuvers or drops.\n" +
+                        "• THREEFOLD REPETITION: Automatic draw when the exact canonized board state (pieces, seals, Barracks pool, timers, smoke, mines, Tide phase/claims) repeats 3 times.\n" +
+                        "• 50-MOVE & 80-MOVE LOW MOMENTUM: Claimable draw at 50 full moves without capture/promotion/draft; automatic draw at 80 full moves in Low Momentum.\n" +
+                        "• UNWINNABLE GAME RESET (ONCE PER MATCH): If both sides hold 0 Draft Seals and insufficient mating material remains, seals reset to 8 and the 4-class Barracks refills to 4."
             )
         }
 
         item {
             GddSectionCard(
-                title = "7. Calibrated Bayesian Elo v2 (CBE-v2) Rating System",
+                title = "9. Calibrated Bayesian Elo v2 (CBE-v2) Rating System",
                 badge = "RATING SYSTEM",
                 content = "Sovereign's Stratagem uses an enhanced Bayesian Elo rating system with dynamic uncertainty:\n\n" +
                         "• Starting Baseline: μ = 1500, σ = 250 (Provisional status for first 10 matches).\n" +
-                        "• Scale Factor: S_scale = 340 (calibrated for 11x11 deterministic skill gap).\n" +
-                        "• Dynamic Uncertainty: Inactivity expansion τ = 20 / month, contraction factor c = 0.25 (range 35 ≤ σ ≤ 300).\n" +
-                        "• Skill Update: K = K_base * (σ / β) * (1 + streak bonus), where K_base = 64, β = 150, K_streak = 1.5 multiplier for 3+ win streaks.\n" +
-                        "• Anti-Sandbagging / Positive Streak: Consecutive wins accelerate skill gains while preserving volatility until calibrated.\n" +
-                        "• Conservative Rating: Displayed as max(100, round(μ - 2σ)) during provisional matches."
+                        "• Scale Factor: S_scale = 340 (calibrated for 21x21 deterministic skill gap).\n" +
+                        "• Dynamic Uncertainty: τ = 20 / month expansion, contraction factor c = 0.25 (35 ≤ σ ≤ 300).\n" +
+                        "• Skill Update: K = K_base * (σ / β) * (1 + streak bonus), K_base = 64, β = 150, accelerated on 3+ win streaks."
             )
         }
     }
@@ -491,30 +521,32 @@ private fun NotationRulesTab() {
             GddSectionCard(
                 title = "Sovereign's Stratagem Notation (SSN)",
                 badge = "SSN SPEC",
-                content = "11x11 Coordinate System: Files A–K, Ranks 1–11.\n\n" +
+                content = "21x21 Coordinate System: Files A–U (center File K), Ranks 1–21 (Frontier Rows 10–12).\n\n" +
                         "PIECE CODES:\n" +
-                        "• L: Sovereign (Lord) | P: Sentinel (Protector)\n" +
-                        "• F: Pikeman (Foot soldier) | V: Veteran\n" +
+                        "• M: Sovereign | E: Sentinel | P / F: Pikeman | V: Veteran\n" +
                         "• C: Cavalry | A: Artillery | R: Chariot | K: Assassin\n" +
-                        "• Z: Zealot | S: Ranger | H: Hoplite | B: Mystic (Bishop-like)\n" +
-                        "• I: Illusionist | T: Falconer (Traveler) | Q: Inquisitor\n" +
+                        "• Z: Zealot | S: Ranger | H: Hoplite | B: Mystic\n" +
+                        "• I: Illusionist | T: Falconer | Q: Inquisitor\n" +
                         "• G: Golem | W: Dervish | N: Necromancer | D: Dragoon\n" +
-                        "• M: Mimic / All Mighty (Transformed units keep ° e.g. Q°e6)\n\n" +
+                        "• X: Sapper | O: Commander\n" +
+                        "• U / M: The Mimic / All Mighty (Transformed units keep ° e.g. Q°k11)\n\n" +
                         "CORE SYNTAX:\n" +
-                        "• Move: Fe4 (Pikeman to e4)\n" +
-                        "• Capture: Axd5 (Artillery captures d5)\n" +
-                        "• Drop: K@e5 (Drop Assassin on e5)\n" +
-                        "• Promotion: Fe6=V (Pikeman promotes to Veteran on Row 6)\n" +
+                        "• Move: Fk4 (Pikeman to k4)\n" +
+                        "• Capture: Axk11 (Artillery captures k11)\n" +
+                        "• Drop: *K@k11 (Drop Assassin on k11)\n" +
+                        "• Promotion: Fk10=V (Pikeman promotes to Veteran on Row 10)\n" +
                         "• Check (+), Checkmate/Regicide (#), Draw (= or 1/2-1/2)\n\n" +
                         "SPECIAL ABILITY SYNTAX:\n" +
-                        "• Illusionist Swap: I<>e4\n" +
-                        "• Ranger Volley: S!xc5 (5 squares orthogonal, clear LOS)\n" +
-                        "• Zealot Bloodlust / Chain Kill: Zxd5>>e6 (Sprint) or Zxd5>>xxe6 (Chain kill)\n" +
-                        "• Golem Push / Crush: Ge4/Fd5-d6 or GxFd5\n" +
-                        "• Dervish Cleave: Wd5*xc4,xe4\n" +
-                        "• Necromancer Reanimate: N+Fe4\n" +
-                        "• Dragoon Impale: Dxd5d6\n" +
-                        "• Mimic Transform: Me5»Q°, M«Q°e5, Q°e6"
+                        "• Illusionist Swap: I(k4)<->k9\n" +
+                        "• Ranger Volley: S!xk15 (5 squares orthogonal, clear LOS)\n" +
+                        "• Zealot Bloodlust / Chain Kill: Zxj10>>k11 (Sprint) or Zxj10>>xk11 (Chain kill)\n" +
+                        "• Golem Push / Crush: G>k10-k11 or GxFk11\n" +
+                        "• Dervish Cleave: Wk11(xj11,xl11)\n" +
+                        "• Necromancer Reanimate: N+F@j4\n" +
+                        "• Dragoon Impale: Dxk10,xk11k12\n" +
+                        "• Sapper Mine / Detonate: X+m@k11 | X*k11(x2)\n" +
+                        "• Commander Command Step: O>k10-k11\n" +
+                        "• Mimic Transform: Mk5»O°, M«O°k5"
             )
         }
 
@@ -522,20 +554,21 @@ private fun NotationRulesTab() {
             GddSectionCard(
                 title = "Official Match Metadata & SS-FEN",
                 badge = "SS-FEN",
-                content = "Standard SS-FEN for 11x11 Grid with 18 Base Units:\n\n" +
-                        "STARTING SS-FEN:\n" +
-                        "4plp4/11/f1f1f1f1f1f/11/11/11/11/11/F1F1F1F1F1F/11/4PLP4 [4I4A4K] 5 5 b - 0 1\n\n" +
-                        "BREAKDOWN:\n" +
-                        "• Row 11: 4 empty, Sentinel (p), Sovereign (l), Sentinel (p), 4 empty (4plp4)\n" +
-                        "• Row 10: 11 empty (11)\n" +
-                        "• Row 9: Alternating Black Pikemen (f1f1f1f1f1f) — 6 pieces\n" +
-                        "• Rows 8–4: 11 empty each (11/11/11/11/11)\n" +
-                        "• Row 3: Alternating White Pikemen (F1F1F1F1F1F) — 6 pieces\n" +
-                        "• Row 2: 11 empty (11)\n" +
-                        "• Row 1: 4 empty, Sentinel (P), Sovereign (L), Sentinel (P), 4 empty (4PLP4)\n" +
-                        "• [4I4A4K]: Shared Barracks Pool\n" +
-                        "• 5 5: White & Black Draft Seals\n" +
-                        "• w/b: Active Turn"
+                content = "Canonical SS-FEN for 21x21 Grid, 48 Base Units, 4 Barracks Classes, 8 Seals & Hidden State Tags:\n\n" +
+                        "FORMAT:\n" +
+                        "[Pool] WhiteSeals BlackSeals Turn CanonTags HalfMove FullMove/Rows21..1\n\n" +
+                        "EXAMPLE STARTING SS-FEN:\n" +
+                        "[4C4A4S4O] 8 8 W - 0 1/9eme9/1p1p1p1p1p1p1p1p1p1p1/p1p1p1p1p1p1p1p1p1p1p/21/21/21/21/21/21/21/21/21/21/21/21/21/21/21/P1P1P1P1P1P1P1P1P1P1P/1P1P1P1P1P1P1P1P1P1P1/9EME9\n\n" +
+                        "CANONIZED HIDDEN STATE TAGS (FIELD 5):\n" +
+                        "• C[id:t]: Sorted Inquisitor condemnation timers\n" +
+                        "• I[id:t]: Sorted Inquisitor move cooldown timers\n" +
+                        "• B[coord]: Pending Mystic post-swap bonus move\n" +
+                        "• S[coord:t]: Illusionist smoke shield turns remaining\n" +
+                        "• M[coordF]: Sorted active Sapper mines (e.g. k11W,m12B)\n" +
+                        "• P[ply]: Current ply counter for mandatory cyclic Frontier Tides\n" +
+                        "• G[claims]: Sorted Golden Tide seal-grant claims\n" +
+                        "• H[0]: Present in Household All Mighty mode\n" +
+                        "• X[coord:Type:stat:promo]: Sorted transformed/stationary/promoted piece flags"
             )
         }
     }
@@ -556,7 +589,7 @@ private fun GddHeaderCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "👑 SOVEREIGN’S STRATAGEM: ORIGINAL",
+                    text = "👑 SOVEREIGN’S STRATAGEM: OFFICIAL",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = BentoPrimary
@@ -568,7 +601,7 @@ private fun GddHeaderCard() {
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "ORIGINAL",
+                        text = "21×21",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = BentoPrimary

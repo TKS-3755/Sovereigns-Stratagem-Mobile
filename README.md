@@ -1,14 +1,15 @@
 # Sovereign's Stratagem
 
-An Android strategy board game built with Kotlin, Jetpack Compose, Room, and Cloud Firestore. Two monarchs command compact starting armies on an 11x11 grid and spend Draft Seals to deploy mercenaries from a shared, randomized 3-class Barracks pool.
+An Android strategy board game built with Kotlin, Jetpack Compose, Room, and Cloud Firestore. Two monarchs command symmetrical starting armies across a grand 21x21 grid and spend Draft Seals to deploy mercenaries from a shared 4-class Barracks pool while navigating deterministic Frontier River Tides.
 
 ## Core Gameplay
 
-- **11x11 Battlefield**: Features two 3x3 Citadels (`E1-G3` for White, `E9-G11` for Black) and the Frontier river (`Row 6`).
-- **Base Units**: 1 Sovereign, 2 Sentinels, and 6 Pikemen per player.
-- **Dynamic Barracks Drafting**: Each match selects 3 mercenary classes (4 shared pieces each) from 16 classes, using either Official/Tournament Mode (**The Mimic**) or Household/Casual Mode (**All Mighty**).
-- **Draft Seals**: Each player starts with 5 Draft Seals to Call to Arms onto their Citadel or adjacent to their Sovereign (plus class-specific drop rules).
-- **Notation & Serialization**: Supports SS-FEN board strings, SSN move notation, and full lossless `GameStateSerializer` JSON snapshots.
+- **21x21 Battlefield (Odd-Column Symmetry)**: Features two 5x5 Citadels (`I1–M5` for White, `I17–M21` for Black), center file `K`, and a 3-row Frontier River (`Rows 10–12`).
+- **48 Base Units**: 1 Sovereign (`K1`/`K21`), 2 Sentinels (`J1,L1`/`J21,L21`), and 21 alternating dual-row Pikemen per player (`Rows 2–3` and `19–20`, with `K3`/`K19` shielding center file `K` from opening checks).
+- **Dynamic 4-Class Barracks Drafting**: Each match selects 4 mercenary classes (4 shared pieces each = 16 mercenaries) from 18 classes (17 standard mercenaries including **Sapper** and **Commander** + **The Mimic / All Mighty**).
+- **8 Draft Seals**: Each player starts with 8 Draft Seals to Call to Arms onto their 5x5 Citadel or adjacent to their Sovereign (plus class-specific and Tailwind drop rules).
+- **Mandatory Frontier River Tides**: Zero-RNG ply schedule active in every match across Rows `10–12` (`Plies 0–29` Calm Opening, then repeating 100-ply cycles of 20-ply phases: `Buff A: Tailwind Relay` -> `Nerf A: Quicksand Mire` -> `Buff B: Golden Tide` -> `Nerf B: Frostlock Current` -> `20-Ply Calm Break`).
+- **Canonized Hidden State & Serialization**: Supports SS-FEN board strings with canonized hidden state tags (`C`, `I`, `B`, `S`, `M`, `P`, `G`, `H`, `X`), SSN move notation, deterministic `toPositionKey()` repetition hashing, and lossless `GameStateSerializer` JSON snapshots.
 
 ## Game Modes
 

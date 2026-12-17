@@ -110,7 +110,7 @@ fun MainMenuScreen(
                     )
 
                     Text(
-                        text = "Original Edition • 11x11 Strategy Board Game",
+                        text = "Official Expansion • 21x21 Strategy Board Game",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = BentoTextSecondary,
@@ -217,7 +217,7 @@ fun MainMenuScreen(
                         ) {
                             Column {
                                 Text("SEARCH DEPTH", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = BentoTextSecondary)
-                                Text("α-β Depth 4", fontSize = 14.sp, fontWeight = FontWeight.Black, color = BentoPrimaryDark)
+                                Text("α-β Depth 3", fontSize = 14.sp, fontWeight = FontWeight.Black, color = BentoPrimaryDark)
                             }
                         }
                     }
@@ -562,7 +562,7 @@ fun MainMenuScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // View All 15 Mercenaries Stats & Abilities Button
+                    // View All 17+1 Mercenaries Stats & Abilities Button
                     Button(
                         onClick = onOpenMercenaryRoster,
                         colors = ButtonDefaults.buttonColors(containerColor = BentoPrimaryContainer),
@@ -570,7 +570,7 @@ fun MainMenuScreen(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("button_open_roster_main_menu")
                     ) {
                         Icon(
@@ -581,7 +581,7 @@ fun MainMenuScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "View 15 Mercenary Stats & Abilities",
+                            text = "View 17+1 Mercenary Stats & Abilities",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = BentoPrimaryDark

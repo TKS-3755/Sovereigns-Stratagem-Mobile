@@ -108,36 +108,41 @@ fun BarracksDock(
                             color = BentoTextSecondary
                         )
                         Text(
-                            text = "$sealsRemaining/5",
+                            text = "$sealsRemaining/${com.example.model.Coordinate.MAX_SEALS}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
                             color = BentoPrimary
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Seal tokens
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        for (i in 1..5) {
-                            val isAvailable = i <= sealsRemaining
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isAvailable) BentoPrimary else BentoBorder.copy(alpha = 0.5f))
-                                    .border(1.5.dp, Color.White, CircleShape),
-                                contentAlignment = Alignment.Center
+                    // 8 Seal tokens rendered in two clean rows of 4
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (row in 0..1) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (isWhite) "W" else "B",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isAvailable) Color.White else BentoTextSecondary
-                                )
+                                for (col in 1..4) {
+                                    val i = row * 4 + col
+                                    val isAvailable = i <= sealsRemaining
+                                    Box(
+                                        modifier = Modifier
+                                            .size(19.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isAvailable) BentoPrimary else BentoBorder.copy(alpha = 0.5f))
+                                            .border(1.2.dp, Color.White, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (isWhite) "W" else "B",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isAvailable) Color.White else BentoTextSecondary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -253,7 +258,7 @@ fun BarracksDock(
                                     modifier = Modifier.size(10.dp)
                                 )
                                 Text(
-                                    text = "15 ROSTER",
+                                    text = "17 ROSTER",
                                     fontSize = 7.5.sp,
                                     fontWeight = FontWeight.Black,
                                     color = BentoPrimaryDark

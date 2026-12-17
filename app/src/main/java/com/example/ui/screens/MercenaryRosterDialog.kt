@@ -27,16 +27,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.Coordinate
 import com.example.model.PieceType
 import com.example.ui.components.MERCENARY_LORE_REGISTRY
 import com.example.ui.components.getPieceIcon
 import com.example.ui.theme.*
 
 /**
- * Filter categories for organizing the 15 unique mercenary units.
+ * Filter categories for organizing the 17+1 unique mercenary units.
  */
 enum class MercenaryFilter(val label: String) {
-    ALL("All 15 Units"),
+    ALL("All 17+1 Units"),
     IN_BARRACKS("In Barracks Pool"),
     ASSAULT("Assault & Mobility"),
     SIEGE_RANGED("Siege & Ranged"),
@@ -100,8 +101,8 @@ val MERCENARY_STATS_REGISTRY: List<MercenaryStats> = listOf(
         tier = "Tier A (Infiltrator)",
         starRating = 4,
         rangeSummary = "1-Step Orthogonal or 2-Step Diagonal (Clear Path)",
-        abilityTitle = "Frontier Infiltration (Row 6 Drop)",
-        tacticalSynergy = "When recruited via Call to Arms, may drop directly onto any empty square along Row 6 (Frontier River)."
+        abilityTitle = "Frontier Infiltration (Rows 10–12 Drop)",
+        tacticalSynergy = "When recruited via Call to Arms, may drop directly onto any empty square along Frontier Rows 10–12 or Row 1/21 back ranks."
     ),
     MercenaryStats(
         type = PieceType.ZEALOT,
@@ -201,7 +202,7 @@ val MERCENARY_STATS_REGISTRY: List<MercenaryStats> = listOf(
         starRating = 4,
         rangeSummary = "3-Square Diagonal Move (Clear Path)",
         abilityTitle = "Raise Vanguard (Reanimation)",
-        tacticalSynergy = "As a maneuver without moving, revives a fallen Pikeman on any adjacent empty square (up to 6 max)."
+        tacticalSynergy = "As a maneuver without moving, revives a fallen Pikeman on any adjacent empty square (up to 21 max on board)."
     ),
     MercenaryStats(
         type = PieceType.DRAGOON,
@@ -214,6 +215,26 @@ val MERCENARY_STATS_REGISTRY: List<MercenaryStats> = listOf(
         tacticalSynergy = "Charges through 1 or 2 enemy units along its 3-square line, capturing both and landing on the empty 3rd square."
     ),
     MercenaryStats(
+        type = PieceType.SAPPER,
+        role = "Demolition Engineer",
+        filterCategory = MercenaryFilter.CONTROL,
+        tier = "Tier A+ (Zone Denial)",
+        starRating = 4,
+        rangeSummary = "1-Step Any • Plant & Detonate Visible Mines",
+        abilityTitle = "Minefield & Shrapnel Detonation",
+        tacticalSynergy = "Plants visible mines (max 2/faction) on adjacent empty non-Citadel squares to trap chargers or detonate 3x3 enemy Pikemen/Veterans."
+    ),
+    MercenaryStats(
+        type = PieceType.COMMANDER,
+        role = "Tactical Marshal",
+        filterCategory = MercenaryFilter.CONTROL,
+        tier = "Tier S (Aura Support)",
+        starRating = 5,
+        rangeSummary = "1-Step Ortho or 1–2 Diag • 2-Sq Command Step",
+        abilityTitle = "3x3 Brace Aura & Command Step",
+        tacticalSynergy = "Shields nearby allies from Frontier Nerf Tides, Golem Slam, and Shrapnel; shifts allies within 2 squares by 1 empty step."
+    ),
+    MercenaryStats(
         type = PieceType.ALMIGHTY,
         role = "The Mimic / Shapeshifter",
         filterCategory = MercenaryFilter.TACTICAL_MAGIC,
@@ -221,13 +242,13 @@ val MERCENARY_STATS_REGISTRY: List<MercenaryStats> = listOf(
         starRating = 5,
         rangeSummary = "Base: 1-Step Ortho • Transformed: Copied Unit",
         abilityTitle = "The Mimic (Tournament) / All Mighty (Household)",
-        tacticalSynergy = "Tournament Mimic copies any unit in this match's Barracks pool (except Assassin) with 2-turn stationary cooldown."
+        tacticalSynergy = "Tournament Mimic copies any unit in this match's 4-class Barracks pool (except Assassin) with 2-turn stationary cooldown."
     )
 )
 
 /**
  * High-polish List Interface allowing players to view the stats, combat tiers,
- * movement ranges, and unique abilities of the 15 unique mercenary units
+ * movement ranges, and unique abilities of the 17+1 unique mercenary units
  * before drafting (in main menu & barracks setup) and during the drafting phase.
  */
 @Composable
@@ -236,7 +257,7 @@ fun MercenaryRosterDialog(
     activeMercenaries: List<PieceType> = emptyList(),
     isDraftingPhase: Boolean = false,
     draftBlockedReason: String? = null,
-    availableSeals: Int = 5,
+    availableSeals: Int = Coordinate.MAX_SEALS,
     isTournamentMimicMode: Boolean = true,
     initialType: PieceType? = null,
     onDraftMercenary: (PieceType) -> Unit = {},
@@ -309,7 +330,7 @@ fun MercenaryRosterDialog(
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "15 UNIQUE CLASSES",
+                                    text = "17+1 CLASSES",
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = BentoPrimaryDark
