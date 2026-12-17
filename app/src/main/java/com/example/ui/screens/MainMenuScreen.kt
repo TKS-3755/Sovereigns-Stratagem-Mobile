@@ -110,7 +110,7 @@ fun MainMenuScreen(
                     )
 
                     Text(
-                        text = "Original Edition • 11x11 Grid • Collective MCTS Brain",
+                        text = "Original Edition • 11x11 Grid • Minimax α-β + Cloud Book",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = BentoTextSecondary,
@@ -143,7 +143,7 @@ fun MainMenuScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "COLLECTIVE MCTS BRAIN",
+                                text = "COLLECTIVE MINIMAX BOOK",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 0.8.sp,
@@ -168,7 +168,7 @@ fun MainMenuScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "One single global Monte Carlo Tree Search AI that continuously learns from all matches played worldwide. Every move, draft, and outcome is committed to Firebase Firestore to build the collective game tree.",
+                        text = "Iterative-deepening Minimax α-β AI paired with a global Firebase Firestore opening book. Match trajectories commit to Cloud Firestore to sharpen move ordering across all devices.",
                         fontSize = 10.sp,
                         color = BentoTextPrimary,
                         lineHeight = 14.sp
@@ -216,8 +216,8 @@ fun MainMenuScreen(
                                 .padding(8.dp)
                         ) {
                             Column {
-                                Text("MCTS ROLLOUTS", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = BentoTextSecondary)
-                                Text("350 / move", fontSize = 14.sp, fontWeight = FontWeight.Black, color = BentoPrimaryDark)
+                                Text("SEARCH DEPTH", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = BentoTextSecondary)
+                                Text("α-β Depth 4", fontSize = 14.sp, fontWeight = FontWeight.Black, color = BentoPrimaryDark)
                             }
                         }
                     }
@@ -435,7 +435,7 @@ fun MainMenuScreen(
                                             )
                                             Text(
                                                 text = when (mode) {
-                                                    GameMode.VS_AI -> "Play vs MCTS"
+                                                    GameMode.VS_AI -> "Play vs Minimax"
                                                     GameMode.ONLINE -> "Play Online"
                                                     GameMode.PASS_AND_PLAY -> "Pass & Play"
                                                     GameMode.AI_VS_AI -> "Self-Play Train"
@@ -506,7 +506,7 @@ fun MainMenuScreen(
                         HorizontalDivider(color = BentoBorderLight, thickness = 0.8.dp)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "MCTS Self-Play Simulation mode plays autonomous games on the 11x11 board and trains the local MCTS knowledge cache.",
+                            text = "Minimax Self-Play Simulation mode plays autonomous α-β games on the 11x11 board and trains the local & cloud opening book cache.",
                             fontSize = 9.5.sp,
                             color = BentoTextSecondary,
                             lineHeight = 13.sp
@@ -794,10 +794,10 @@ fun MainMenuScreen(
                     )
                     Text(
                         text = when (selectedMode) {
-                            GameMode.VS_AI -> "START MATCH VS MCTS AI"
+                            GameMode.VS_AI -> "START MATCH VS MINIMAX AI"
                             GameMode.ONLINE -> "ENTER ONLINE ARENA"
                             GameMode.PASS_AND_PLAY -> "START PASS & PLAY"
-                            GameMode.AI_VS_AI -> "LAUNCH MCTS SELF-PLAY"
+                            GameMode.AI_VS_AI -> "LAUNCH MINIMAX SELF-PLAY"
                         },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black,

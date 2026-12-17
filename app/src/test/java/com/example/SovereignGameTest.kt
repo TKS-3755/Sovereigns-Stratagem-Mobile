@@ -767,7 +767,7 @@ class SovereignGameTest {
     }
 
     @Test
-    fun testEnhancedMctsAiSelectsLethalSovereignCheckmate() = runBlocking {
+    fun testMinimaxAiSelectsLethalSovereignCheckmate() = runBlocking {
         // Setup a tactical situation where White's Chariot can deliver an immediate checkmate
         // by capturing Black's Sovereign when it has no escape squares left
         val pieces = mutableMapOf<Coordinate, Piece>()
@@ -784,11 +784,31 @@ class SovereignGameTest {
 
         val state = bareState(pieces = pieces, activeFaction = Faction.WHITE)
 
-        val aiResult = SovereignAI.chooseMove(state, simulations = 80)
+        val aiResult = SovereignAI.chooseMove(state, maxDepth = 3, timeBudgetMs = 800L)
         assertNotNull("AI must produce a move", aiResult)
         assertTrue("Move must be a CaptureMove", aiResult!!.move is Move.CaptureMove)
         assertEquals("AI must select winning Sovereign capture move", Coordinate.fromNotation("f11")!!, (aiResult.move as Move.CaptureMove).to)
         assertTrue("Win probability must be extremely high for immediate mate", aiResult.winProbability >= 0.70f)
+        assertTrue("Commentary must reference Minimax", aiResult.commentary.contains("Minimax", ignoreCase = true))
+    }
+
+    @Test
+    fun testMinimaxAiCapturesHangingHighValueTargetAtDepth() = runBlocking {
+        // White Cavalry on d4 can capture an undefended Black Artillery on e6 (+250+ cp swing)
+        val pieces = mutableMapOf<Coordinate, Piece>()
+        pieces[Coordinate.fromNotation("f1")!!] = Piece.create(PieceType.SOVEREIGN, Faction.WHITE)
+        pieces[Coordinate.fromNotation("f11")!!] = Piece.create(PieceType.SOVEREIGN, Faction.BLACK)
+        pieces[Coordinate.fromNotation("d4")!!] = Piece.create(PieceType.CAVALRY, Faction.WHITE)
+        pieces[Coordinate.fromNotation("e6")!!] = Piece.create(PieceType.ARTILLERY, Faction.BLACK)
+
+        val state = bareState(pieces = pieces, activeFaction = Faction.WHITE)
+
+        val aiResult = SovereignAI.chooseMove(state, maxDepth = 3, timeBudgetMs = 800L)
+        assertNotNull("Minimax must return a move", aiResult)
+        assertTrue("Minimax should capture the hanging Artillery", aiResult!!.move is Move.CaptureMove)
+        assertEquals(Coordinate.fromNotation("e6")!!, (aiResult.move as Move.CaptureMove).to)
+        assertTrue("Depth reached must be at least 1", aiResult.depthReached >= 1)
+        assertTrue("Evaluation score should reflect White material advantage", aiResult.evaluationScore > 100)
     }
 
     @Test

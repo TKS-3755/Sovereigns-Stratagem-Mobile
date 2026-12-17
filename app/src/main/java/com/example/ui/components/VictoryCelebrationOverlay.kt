@@ -540,7 +540,7 @@ private fun VictoryDialogCard(
                                 .padding(horizontal = 7.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = "MCTS TRAINED",
+                                text = "AI BOOK TRAINED",
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White

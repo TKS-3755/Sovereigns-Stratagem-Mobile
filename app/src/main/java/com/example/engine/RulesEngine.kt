@@ -22,7 +22,7 @@ object RulesEngine {
     }
 
     /**
-     * Ultra-fast legal move generation for internal MCTS search and rollouts.
+     * Ultra-fast legal move generation for internal Minimax search.
      * Eliminates recursive checkmate lookahead and formatting overhead.
      */
     fun generateSearchMoves(state: GameState): List<Move> {
@@ -1331,7 +1331,7 @@ object RulesEngine {
     }
 
     /**
-     * Fast move application for MCTS tree search and rollouts.
+     * Fast move application for Minimax tree search.
      * Skips heavy string generation, history allocations, and deep checkmate recursion.
      */
     fun applyMoveFast(state: GameState, move: Move): GameState {

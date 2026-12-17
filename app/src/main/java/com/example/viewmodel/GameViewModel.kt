@@ -10,9 +10,9 @@ import com.example.audio.SoundManager
 import com.example.data.MatchRecord
 import com.example.data.MatchRepository
 import com.example.data.SovereignDatabase
+import com.example.engine.AiMoveResult
 import com.example.engine.CloudBrainStats
 import com.example.engine.FirebaseMctsService
-import com.example.engine.MctsMoveResult
 import com.example.engine.RulesEngine
 import com.example.engine.SovereignAI
 import com.example.firestore.AuthHelper
@@ -44,10 +44,10 @@ enum class AppScreen {
 }
 
 enum class GameMode(val displayName: String) {
-    VS_AI("Play vs Sovereign MCTS AI"),
+    VS_AI("Play vs Sovereign Minimax AI"),
     PASS_AND_PLAY("Pass & Play (2 Players)"),
     ONLINE("Online Arena (Chess.com Style)"),
-    AI_VS_AI("MCTS Self-Play (Train Cloud Brain)")
+    AI_VS_AI("Minimax Self-Play (Train Cloud Book)")
 }
 
 enum class MatchTimer(val seconds: Int?, val displayName: String) {
@@ -72,7 +72,7 @@ data class GameUiState(
     val humanFaction: Faction = Faction.WHITE,
     val isAiThinking: Boolean = false,
     val lastAiCommentary: String? = null,
-    val lastMctsResult: MctsMoveResult? = null,
+    val lastAiResult: AiMoveResult? = null,
     val brainStats: CloudBrainStats = CloudBrainStats(),
     val isSpectatorPaused: Boolean = false,
     val spectatorDelayMs: Long = 800L,
@@ -226,7 +226,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             humanFaction = humanFaction,
             isAiThinking = false,
             lastAiCommentary = null,
-            lastMctsResult = null,
+            lastAiResult = null,
             isSpectatorPaused = false,
             selectedCoord = null,
             validMovesForSelected = emptyList(),
@@ -464,7 +464,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             humanFaction = myFaction,
             isAiThinking = false,
             lastAiCommentary = null,
-            lastMctsResult = null,
+            lastAiResult = null,
             isSpectatorPaused = false,
             selectedCoord = null,
             validMovesForSelected = emptyList(),
@@ -993,7 +993,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun executeMove(move: Move, aiCommentary: String? = null, mctsResult: MctsMoveResult? = null) {
+    private fun executeMove(move: Move, aiCommentary: String? = null, aiResult: AiMoveResult? = null) {
         val currentState = _uiState.value.gameState
         matchTrajectory.add(currentState to move)
         val nextState = RulesEngine.applyMove(currentState, move)
@@ -1022,7 +1022,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             selectedDraftType = null,
             validDropCoords = emptyList(),
             lastAiCommentary = aiCommentary,
-            lastMctsResult = mctsResult,
+            lastAiResult = aiResult,
             isBoardFlipped = if (shouldFlip) nextState.activeFaction == Faction.BLACK else _uiState.value.isBoardFlipped,
             turnTimeRemaining = _uiState.value.turnTimerSetting.seconds,
             undoStack = updatedUndo,
@@ -1081,9 +1081,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 val modeTitle = when (_uiState.value.gameMode) {
                     GameMode.PASS_AND_PLAY -> "Pass & Play"
-                    GameMode.VS_AI -> "vs Sovereign MCTS AI"
+                    GameMode.VS_AI -> "vs Sovereign Minimax AI"
                     GameMode.ONLINE -> "Online Arena"
-                    GameMode.AI_VS_AI -> "MCTS Cloud Self-Play"
+                    GameMode.AI_VS_AI -> "Minimax Cloud Self-Play"
                 }
                 val title = "$modeTitle #${System.currentTimeMillis() % 10000}"
                 repository.archiveCompletedMatch(nextState, title)

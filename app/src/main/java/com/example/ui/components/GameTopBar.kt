@@ -88,7 +88,7 @@ fun GameTopBar(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = if (brainStats.isOnline) "CLOUD MCTS" else "OFFLINE MCTS",
+                                text = if (brainStats.isOnline) "CLOUD MINIMAX" else "OFFLINE MINIMAX",
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = if (brainStats.isOnline) BentoPrimaryDark else BentoTextSecondary
@@ -119,7 +119,7 @@ fun GameTopBar(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "MCTS THINKING...",
+                            text = "MINIMAX THINKING...",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp,

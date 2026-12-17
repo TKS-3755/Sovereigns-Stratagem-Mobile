@@ -334,7 +334,7 @@ fun GameScreen(
                             )
                         }
 
-                        if (uiState.lastMctsResult?.cloudPriorsFound == true) {
+                        if (uiState.lastAiResult?.cloudPriorsFound == true) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -624,7 +624,7 @@ fun GameScreen(
                         }
 
                         Text(
-                            text = "MCTS SELF-PLAY (TRAINING FIREBASE BRAIN)",
+                            text = "MINIMAX SELF-PLAY (TRAINING FIREBASE BOOK)",
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp,
@@ -695,7 +695,7 @@ fun GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "FIREBASE MCTS",
+                            text = "FIREBASE MINIMAX",
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = BentoPrimary
