@@ -2,12 +2,19 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "User profile with Elo rating and match statistics.",
+      "description": "User profile with CBE-v2 Elo rating and match statistics.",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth user ID" },
         "displayName": { "type": "string", "description": "Display name of player" },
         "elo": { "type": "integer", "description": "Current player Elo rating" },
+        "uncertainty": { "type": "number", "description": "CBE-v2 rating uncertainty sigma" },
+        "streakCharges": { "type": "integer", "description": "Positive streak surge charges" },
+        "residuals": {
+          "type": "array",
+          "items": { "type": "number" },
+          "description": "Recent surprise residuals for streak detection"
+        },
         "wins": { "type": "integer", "description": "Total matches won" },
         "losses": { "type": "integer", "description": "Total matches lost" },
         "draws": { "type": "integer", "description": "Total drawn matches" },
@@ -20,7 +27,7 @@
     },
     "MatchRecord": {
       "title": "MatchRecord",
-      "description": "Detailed match history record with Elo rating adjustments.",
+      "description": "Detailed match history record with CBE-v2 Elo rating adjustments.",
       "type": "object",
       "properties": {
         "matchId": { "type": "string", "description": "Unique match identifier" },
@@ -33,9 +40,84 @@
         "eloBefore": { "type": "integer", "description": "Rating before match" },
         "eloAfter": { "type": "integer", "description": "Rating after match" },
         "eloDelta": { "type": "integer", "description": "Elo delta from match" },
+        "uncertaintyBefore": { "type": "number", "description": "Uncertainty before match" },
+        "uncertaintyAfter": { "type": "number", "description": "Uncertainty after match" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Match timestamp" }
       },
       "required": ["matchId", "userId", "outcome", "createdAt"]
+    },
+    "OnlineMatch": {
+      "title": "OnlineMatch",
+      "description": "Real-time Chess.com-style multiplayer match room synchronized via Firestore.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character join code for friend challenges" },
+        "publicMatch": { "type": "boolean", "description": "Whether the room is listed in the public lobby" },
+        "hostUid": { "type": "string", "description": "Creator Firebase UID" },
+        "hostName": { "type": "string", "description": "Creator display name" },
+        "hostElo": { "type": "integer", "description": "Creator Elo at match start" },
+        "hostUncertainty": { "type": "number", "description": "Creator CBE-v2 uncertainty" },
+        "guestUid": { "type": "string", "description": "Opponent Firebase UID (empty if waiting)" },
+        "guestName": { "type": "string", "description": "Opponent display name" },
+        "guestElo": { "type": "integer", "description": "Opponent Elo at match start" },
+        "guestUncertainty": { "type": "number", "description": "Opponent CBE-v2 uncertainty" },
+        "whiteUid": { "type": "string", "description": "UID commanding White (first mover; lower Elo goes first)" },
+        "blackUid": { "type": "string", "description": "UID commanding Black" },
+        "participantUids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Array of participating UIDs for scoped queries"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "WAITING",
+            "ACTIVE",
+            "CHECKMATE",
+            "IMMOBILIZATION_VICTORY",
+            "STALEMATE",
+            "RESIGNATION",
+            "DRAW_REPETITION",
+            "DRAW_FIFTY_MOVES",
+            "DRAW_EIGHTY_MOVES",
+            "DRAW_INSUFFICIENT_MATERIAL",
+            "TIMEOUT",
+            "CANCELLED"
+          ],
+          "description": "Current room and match lifecycle state"
+        },
+        "winnerUid": { "type": "string", "description": "Winning player UID or empty" },
+        "winnerFaction": { "type": "string", "description": "WHITE, BLACK, DRAW, or empty" },
+        "statusMessage": { "type": "string", "description": "Human-readable match status summary" },
+        "currentFen": { "type": "string", "description": "Current 11x11 SS-FEN string" },
+        "stateSnapshotJson": { "type": "string", "description": "Complete lossless GameState JSON snapshot" },
+        "mercenaries": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "3 active Barracks mercenary class names"
+        },
+        "tournamentMimic": { "type": "boolean", "description": "Tournament Mimic vs Household All Mighty" },
+        "matchTimerSeconds": { "type": "integer", "description": "Base match clock per player in seconds (0 = unlimited)" },
+        "turnTimerSeconds": { "type": "integer", "description": "Per-turn move limit in seconds (0 = unlimited)" },
+        "whiteTimeRemaining": { "type": "integer", "description": "White clock remaining seconds" },
+        "blackTimeRemaining": { "type": "integer", "description": "Black clock remaining seconds" },
+        "activeFaction": { "type": "string", "description": "WHITE or BLACK" },
+        "moveCount": { "type": "integer", "description": "Total plies played in the match" },
+        "lastMoveSsn": { "type": "string", "description": "SSN notation of the most recent move" },
+        "lastMoveByUid": { "type": "string", "description": "UID that submitted the latest move" },
+        "drawOfferedByUid": { "type": "string", "description": "UID offering a draw, or empty" },
+        "rematchOfferedByUid": { "type": "string", "description": "UID requesting a rematch, or empty" },
+        "rematchMatchId": { "type": "string", "description": "Document ID of linked rematch room" },
+        "eloRecordedUids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "UIDs that have already recorded post-match CBE-v2 Elo"
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Match creation server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp" },
+        "lastMoveAt": { "type": "string", "format": "date-time", "description": "Timestamp of last move" }
+      },
+      "required": ["roomCode", "hostUid", "participantUids", "status", "currentFen", "stateSnapshotJson", "mercenaries", "createdAt", "updatedAt"]
     },
     "MctsBrainNode": {
       "title": "MctsBrainNode",
@@ -73,6 +155,10 @@
     "/users/{userId}/matches/{matchId}": {
       "schema": "MatchRecord",
       "description": "Match history records per user."
+    },
+    "/online_matches/{matchId}": {
+      "schema": "OnlineMatch",
+      "description": "Real-time Chess.com-style online multiplayer match rooms."
     },
     "/sovereign_mcts_brain/{positionHash}": {
       "schema": "MctsBrainNode",

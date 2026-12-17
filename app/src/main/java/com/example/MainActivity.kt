@@ -77,7 +77,38 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
                 onOpenMercenaryRoster = { viewModel.setMercenaryRosterDialog(true) },
                 onSyncMctsBrain = { viewModel.syncMctsBrainNow() },
                 onSignInWithGoogle = { viewModel.signInWithGoogle(activity) },
-                onSignOut = { viewModel.signOut(activity) }
+                onSignOut = { viewModel.signOut(activity) },
+                onOpenOnlineLobby = { viewModel.openOnlineLobby() }
+            )
+        }
+
+        AppScreen.ONLINE_LOBBY -> {
+            OnlineLobbyScreen(
+                userProfile = uiState.currentUserProfile,
+                isOnlineUser = uiState.isOnlineUser,
+                openMatches = uiState.openOnlineMatches,
+                myMatches = uiState.myOnlineMatches,
+                activeMercenaries = uiState.activeMercenaries,
+                isTournamentMimicMode = uiState.isTournamentMimicMode,
+                defaultMatchTimer = uiState.matchTimerSetting,
+                defaultTurnTimer = uiState.turnTimerSetting,
+                isOnlineBusy = uiState.isOnlineBusy,
+                onlineErrorMessage = uiState.onlineErrorMessage,
+                onClearError = { viewModel.clearOnlineError() },
+                onSignInWithGoogle = { viewModel.signInWithGoogle(activity) },
+                onQuickPlay = { timer, turnTimer, mercs, mimic ->
+                    viewModel.quickPlayOnline(timer, turnTimer, mercs, mimic)
+                },
+                onCreateChallenge = { timer, turnTimer, mercs, mimic, isPublic ->
+                    viewModel.createOnlineChallenge(timer, turnTimer, mercs, mimic, isPublic)
+                },
+                onJoinMatchById = { matchId -> viewModel.joinOnlineChallengeById(matchId) },
+                onJoinMatchByCode = { code -> viewModel.joinOnlineChallengeByCode(code) },
+                onResumeMatch = { match -> viewModel.resumeOnlineMatch(match) },
+                onCancelWaitingMatch = { matchId -> viewModel.cancelWaitingRoomById(matchId) },
+                onOpenBarracksSetup = { viewModel.setBarracksSetupDialog(true) },
+                onToggleTournamentMimicMode = { viewModel.toggleTournamentMimicMode() },
+                onBack = { viewModel.navigateTo(AppScreen.MAIN_MENU) }
             )
         }
 
@@ -113,6 +144,13 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
                 onSetTurnTimer = { timer -> viewModel.setTurnTimer(timer) },
                 onOpenMercenaryRoster = { type -> viewModel.setMercenaryRosterDialog(true, type) },
                 onOpenMercenaryDetail = { type -> viewModel.openMercenaryDetail(type) },
+                onOfferOnlineDraw = { viewModel.offerOnlineDraw() },
+                onAcceptOnlineDraw = { viewModel.acceptOnlineDraw() },
+                onDeclineOnlineDraw = { viewModel.declineOnlineDraw() },
+                onClaimOnlineTimeout = { viewModel.claimOnlineOpponentTimeout() },
+                onCancelWaitingRoom = { viewModel.cancelCurrentWaitingRoom() },
+                onOfferOrAcceptOnlineRematch = { viewModel.offerOrAcceptOnlineRematch() },
+                onBackToOnlineLobby = { viewModel.openOnlineLobby() },
                 onMainMenu = { viewModel.navigateTo(AppScreen.MAIN_MENU) }
             )
         }
@@ -121,7 +159,7 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
             CodexScreen(
                 initialType = uiState.codexTargetType,
                 onBack = {
-                    val prevScreen = if (uiState.gameState.moveHistory.isNotEmpty()) AppScreen.IN_GAME else AppScreen.MAIN_MENU
+                    val prevScreen = if (uiState.gameState.moveHistory.isNotEmpty() || uiState.onlineMatch != null) AppScreen.IN_GAME else AppScreen.MAIN_MENU
                     viewModel.navigateTo(prevScreen)
                 }
             )

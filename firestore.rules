@@ -27,6 +27,9 @@ service cloud.firestore {
       return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
              data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
              data.elo is int && data.elo >= 100 && data.elo <= 5000 &&
+             (!('uncertainty' in data) || (data.uncertainty is number && data.uncertainty >= 10.0 && data.uncertainty <= 500.0)) &&
+             (!('streakCharges' in data) || (data.streakCharges is int && data.streakCharges >= 0 && data.streakCharges <= 10)) &&
+             (!('residuals' in data) || (data.residuals is list && data.residuals.size() <= 10)) &&
              (!('wins' in data) || data.wins is int) &&
              (!('losses' in data) || data.losses is int) &&
              (!('draws' in data) || data.draws is int) &&
@@ -46,7 +49,65 @@ service cloud.firestore {
              (!('eloBefore' in data) || data.eloBefore is int) &&
              (!('eloAfter' in data) || data.eloAfter is int) &&
              (!('eloDelta' in data) || data.eloDelta is int) &&
+             (!('uncertaintyBefore' in data) || data.uncertaintyBefore is number) &&
+             (!('uncertaintyAfter' in data) || data.uncertaintyAfter is number) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isTerminalMatchStatus(status) {
+      return status in [
+        'CHECKMATE',
+        'IMMOBILIZATION_VICTORY',
+        'STALEMATE',
+        'RESIGNATION',
+        'DRAW_REPETITION',
+        'DRAW_FIFTY_MOVES',
+        'DRAW_EIGHTY_MOVES',
+        'DRAW_INSUFFICIENT_MATERIAL',
+        'TIMEOUT'
+      ];
+    }
+
+    function isValidOnlineMatch(data) {
+      return data.roomCode is string && data.roomCode.size() == 6 &&
+             data.publicMatch is bool &&
+             data.hostUid is string && data.hostUid.size() > 0 &&
+             data.hostName is string && data.hostName.size() > 0 && data.hostName.size() <= 50 &&
+             data.hostElo is int && data.hostElo >= 100 && data.hostElo <= 5000 &&
+             data.hostUncertainty is number &&
+             data.guestUid is string &&
+             data.guestName is string && data.guestName.size() <= 50 &&
+             data.guestElo is int && data.guestElo >= 0 && data.guestElo <= 5000 &&
+             data.guestUncertainty is number &&
+             data.whiteUid is string &&
+             data.blackUid is string &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.status is string && data.status in [
+               'WAITING', 'ACTIVE', 'CHECKMATE', 'IMMOBILIZATION_VICTORY', 'STALEMATE',
+               'RESIGNATION', 'DRAW_REPETITION', 'DRAW_FIFTY_MOVES', 'DRAW_EIGHTY_MOVES',
+               'DRAW_INSUFFICIENT_MATERIAL', 'TIMEOUT', 'CANCELLED'
+             ] &&
+             data.winnerUid is string &&
+             data.winnerFaction is string && data.winnerFaction in ['', 'WHITE', 'BLACK', 'DRAW'] &&
+             data.statusMessage is string && data.statusMessage.size() <= 300 &&
+             data.currentFen is string && data.currentFen.size() > 0 && data.currentFen.size() <= 500 &&
+             data.stateSnapshotJson is string && data.stateSnapshotJson.size() >= 2 && data.stateSnapshotJson.size() <= 250000 &&
+             data.mercenaries is list && data.mercenaries.size() == 3 &&
+             data.tournamentMimic is bool &&
+             data.matchTimerSeconds is int && data.matchTimerSeconds >= 0 &&
+             data.turnTimerSeconds is int && data.turnTimerSeconds >= 0 &&
+             data.whiteTimeRemaining is int && data.whiteTimeRemaining >= 0 &&
+             data.blackTimeRemaining is int && data.blackTimeRemaining >= 0 &&
+             data.activeFaction is string && data.activeFaction in ['WHITE', 'BLACK'] &&
+             data.moveCount is int && data.moveCount >= 0 &&
+             data.lastMoveSsn is string &&
+             data.lastMoveByUid is string &&
+             data.drawOfferedByUid is string &&
+             data.rematchOfferedByUid is string &&
+             data.rematchMatchId is string &&
+             data.eloRecordedUids is list && data.eloRecordedUids.size() <= 2 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
     function isValidMctsNode(data) {
@@ -96,6 +157,97 @@ service cloud.firestore {
 
         allow update, delete: if false;
       }
+    }
+
+    // Real-Time Chess.com-style Online Matches
+    match /online_matches/{matchId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (
+        existing().status == 'WAITING' ||
+        request.auth.uid in existing().participantUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().guestUid == '' &&
+                       incoming().whiteUid == '' &&
+                       incoming().blackUid == '' &&
+                       incoming().participantUids.size() == 1 &&
+                       incoming().participantUids[0] == request.auth.uid &&
+                       incoming().eloRecordedUids.size() == 0 &&
+                       incoming().moveCount == 0 &&
+                       isValidOnlineMatch(incoming());
+
+      allow update: if isSignedIn() &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().roomCode == existing().roomCode &&
+                       isValidOnlineMatch(incoming()) && (
+        // 1. Opponent joins a WAITING room
+        (
+          existing().status == 'WAITING' &&
+          incoming().status == 'ACTIVE' &&
+          request.auth.uid != existing().hostUid &&
+          incoming().guestUid == request.auth.uid &&
+          incoming().participantUids.size() == 2 &&
+          existing().hostUid in incoming().participantUids &&
+          request.auth.uid in incoming().participantUids &&
+          (
+            (incoming().whiteUid == existing().hostUid && incoming().blackUid == request.auth.uid) ||
+            (incoming().whiteUid == request.auth.uid && incoming().blackUid == existing().hostUid)
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestUid', 'guestName', 'guestElo', 'guestUncertainty',
+            'whiteUid', 'blackUid', 'participantUids', 'status',
+            'statusMessage', 'updatedAt', 'lastMoveAt'
+          ])
+        ) ||
+        // 2. Host cancels a WAITING room
+        (
+          existing().status == 'WAITING' &&
+          incoming().status == 'CANCELLED' &&
+          request.auth.uid == existing().hostUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'statusMessage', 'updatedAt'
+          ])
+        ) ||
+        // 3. Active match move, draw offer/decline/accept, resign, or timeout
+        (
+          existing().status == 'ACTIVE' &&
+          request.auth.uid in existing().participantUids &&
+          incoming().guestUid == existing().guestUid &&
+          incoming().whiteUid == existing().whiteUid &&
+          incoming().blackUid == existing().blackUid &&
+          incoming().participantUids == existing().participantUids &&
+          incoming().moveCount >= existing().moveCount &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'winnerUid', 'winnerFaction', 'statusMessage',
+            'currentFen', 'stateSnapshotJson',
+            'whiteTimeRemaining', 'blackTimeRemaining',
+            'activeFaction', 'moveCount', 'lastMoveSsn', 'lastMoveByUid',
+            'drawOfferedByUid', 'rematchOfferedByUid', 'rematchMatchId',
+            'eloRecordedUids', 'updatedAt', 'lastMoveAt'
+          ])
+        ) ||
+        // 4. Terminal match: participants can only record Elo completion or offer/link rematch
+        (
+          isTerminalMatchStatus(existing().status) &&
+          request.auth.uid in existing().participantUids &&
+          incoming().status == existing().status &&
+          incoming().winnerUid == existing().winnerUid &&
+          incoming().winnerFaction == existing().winnerFaction &&
+          incoming().moveCount == existing().moveCount &&
+          incoming().currentFen == existing().currentFen &&
+          incoming().eloRecordedUids.hasAll(existing().eloRecordedUids) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rematchOfferedByUid', 'rematchMatchId', 'eloRecordedUids', 'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if false;
     }
 
     // Global MCTS Collective Brain Knowledge

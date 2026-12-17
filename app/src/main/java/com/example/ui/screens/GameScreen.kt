@@ -27,11 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.MatchRecord
+import com.example.model.Faction
 import com.example.model.PieceType
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.GameMode
 import com.example.viewmodel.GameUiState
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @Composable
 fun GameScreen(
@@ -65,12 +68,22 @@ fun GameScreen(
     onOpenMercenaryRoster: (PieceType?) -> Unit = {},
     onOpenMercenaryDetail: (PieceType) -> Unit = {},
     onConfirmSurrender: () -> Unit = onResign,
+    onOfferOnlineDraw: () -> Unit = {},
+    onAcceptOnlineDraw: () -> Unit = {},
+    onDeclineOnlineDraw: () -> Unit = {},
+    onClaimOnlineTimeout: () -> Unit = {},
+    onCancelWaitingRoom: () -> Unit = {},
+    onOfferOrAcceptOnlineRematch: () -> Unit = {},
+    onBackToOnlineLobby: () -> Unit = {},
     onMainMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var showPauseMenu by remember { mutableStateOf(false) }
     var showSurrenderConfirmDialog by remember { mutableStateOf(false) }
+    val currentUid = Firebase.auth.currentUser?.uid
+    val onlineMatch = uiState.onlineMatch
+    val isOnlineMatch = uiState.gameMode == GameMode.ONLINE && onlineMatch != null
 
     Scaffold(
         containerColor = BentoBg,
@@ -111,7 +124,7 @@ fun GameScreen(
             )
 
             // Dedicated Visual Turn Timer with Animated Countdown and Low-Time Warning Alert
-            if (uiState.turnTimerSetting != com.example.viewmodel.TurnTimer.OFF && !uiState.gameState.isGameOver) {
+            if (uiState.turnTimerSetting != com.example.viewmodel.TurnTimer.OFF && !uiState.gameState.isGameOver && (!isOnlineMatch || onlineMatch?.isActive == true)) {
                 TurnTimerComponent(
                     turnTimerSetting = uiState.turnTimerSetting,
                     turnTimeRemaining = uiState.turnTimeRemaining,
@@ -121,6 +134,169 @@ fun GameScreen(
                     onChangeTurnTimer = onSetTurnTimer,
                     modifier = Modifier.padding(vertical = 1.dp)
                 )
+            }
+
+            // Online Arena: Waiting Room, Opponent Bar, and Draw Offer Banner
+            if (isOnlineMatch && onlineMatch != null) {
+                if (onlineMatch.isWaiting) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(BentoPrimaryContainer)
+                            .border(1.dp, BentoPrimary, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WAITING FOR OPPONENT • CODE: ${onlineMatch.roomCode}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = BentoPrimaryDark
+                            )
+                            Text(
+                                text = if (onlineMatch.publicMatch) "Listed in Public Lobby • Tap code to copy" else "Private Room • Share code with a friend",
+                                fontSize = 8.5.sp,
+                                color = BentoTextSecondary
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Room Code", onlineMatch.roomCode))
+                                    Toast.makeText(context, "Room code ${onlineMatch.roomCode} copied!", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("button_copy_room_code")
+                            ) {
+                                Icon(imageVector = Icons.Default.ContentCopy, contentDescription = "Copy Room Code", tint = BentoPrimaryDark, modifier = Modifier.size(14.dp))
+                            }
+                            Button(
+                                onClick = onCancelWaitingRoom,
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoError),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("button_cancel_waiting_room")
+                            ) {
+                                Text("Cancel", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
+                } else {
+                    val oppFaction = uiState.humanFaction.opponent
+                    val oppName = onlineMatch.getOpponentName(currentUid)
+                    val oppElo = onlineMatch.getOpponentElo(currentUid)
+                    val oppTurn = onlineMatch.isActive && uiState.gameState.activeFaction == oppFaction
+                    val oppClockSec = if (oppFaction == Faction.WHITE) uiState.whiteTimeRemaining else uiState.blackTimeRemaining
+                    val canClaimTimeout = oppTurn && (
+                        (uiState.matchTimerSetting != com.example.viewmodel.MatchTimer.CASUAL && (oppClockSec ?: 1) <= 0) ||
+                            (uiState.turnTimerSetting != com.example.viewmodel.TurnTimer.OFF && (uiState.turnTimeRemaining ?: 1) <= 0)
+                        )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (oppTurn) BentoPrimaryContainer.copy(alpha = 0.65f) else BentoSurface)
+                            .border(1.dp, if (oppTurn) BentoPrimary else BentoBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(if (oppFaction == Faction.WHITE) Color.White else Color(0xFF1F1F24))
+                                    .border(1.dp, BentoBorder, CircleShape)
+                            )
+                            Text(
+                                text = "$oppName ($oppElo)",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BentoTextPrimary,
+                                maxLines = 1
+                            )
+                            if (oppTurn) {
+                                Text(
+                                    text = "• THINKING",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = BentoPrimaryDark
+                                )
+                            }
+                        }
+
+                        if (canClaimTimeout) {
+                            Button(
+                                onClick = onClaimOnlineTimeout,
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoError),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("button_claim_timeout")
+                            ) {
+                                Text("CLAIM TIME WIN", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            }
+                        } else if (oppClockSec != null) {
+                            Text(
+                                text = String.format("%02d:%02d", oppClockSec / 60, oppClockSec % 60),
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                color = if (oppClockSec <= 30) BentoError else BentoTextPrimary
+                            )
+                        }
+                    }
+
+                    if (onlineMatch.isActive && onlineMatch.drawOfferedByUid.isNotBlank() && onlineMatch.drawOfferedByUid != currentUid) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFFF8E1))
+                                .border(1.dp, Color(0xFFFFA000), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$oppName offers a Draw",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFE65100),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = onDeclineOnlineDraw,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.minimumInteractiveComponentSize().testTag("button_decline_draw")
+                                ) {
+                                    Text("Decline", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = BentoTextPrimary)
+                                }
+                                Button(
+                                    onClick = onAcceptOnlineDraw,
+                                    colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.minimumInteractiveComponentSize().testTag("button_accept_draw")
+                                ) {
+                                    Text("Accept", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // MCTS Collective Intelligence Bar / Commentary
@@ -350,6 +526,61 @@ fun GameScreen(
                     .padding(vertical = 2.dp)
             )
 
+            // Self Player Bar in Online Match Mode
+            if (isOnlineMatch && onlineMatch != null && !onlineMatch.isWaiting) {
+                val myTurn = onlineMatch.isActive && uiState.gameState.activeFaction == uiState.humanFaction
+                val myClockSec = if (uiState.humanFaction == Faction.WHITE) uiState.whiteTimeRemaining else uiState.blackTimeRemaining
+                val myName = uiState.currentUserProfile?.displayName ?: "You"
+                val myElo = uiState.currentUserProfile?.elo ?: 1500
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (myTurn) BentoPrimaryContainer.copy(alpha = 0.65f) else BentoSurface)
+                        .border(1.dp, if (myTurn) BentoPrimary else BentoBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(if (uiState.humanFaction == Faction.WHITE) Color.White else Color(0xFF1F1F24))
+                                .border(1.dp, BentoBorder, CircleShape)
+                        )
+                        Text(
+                            text = "$myName ($myElo)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BentoTextPrimary
+                        )
+                        if (myTurn) {
+                            Text(
+                                text = "• YOUR TURN",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = BentoPrimary
+                            )
+                        }
+                    }
+
+                    if (myClockSec != null) {
+                        Text(
+                            text = String.format("%02d:%02d", myClockSec / 60, myClockSec % 60),
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = if (myClockSec <= 30) BentoError else BentoTextPrimary
+                        )
+                    }
+                }
+            }
+
             // MCTS Spectator / Self-Play Controls Bar
             if (uiState.gameMode == GameMode.AI_VS_AI) {
                 Box(
@@ -515,67 +746,136 @@ fun GameScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            showPauseMenu = false
-                            onOpenSaveLoad()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BentoPrimaryContainer),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("menu_save_game")
-                    ) {
-                        Icon(imageVector = Icons.Default.BookmarkBorder, contentDescription = null, tint = BentoPrimaryDark)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save / Load Match", color = BentoPrimaryDark, fontWeight = FontWeight.Bold)
-                    }
+                    if (isOnlineMatch && onlineMatch != null) {
+                        if (onlineMatch.isActive) {
+                            val alreadyOffered = onlineMatch.drawOfferedByUid == currentUid
+                            Button(
+                                onClick = {
+                                    showPauseMenu = false
+                                    onOfferOnlineDraw()
+                                },
+                                enabled = !alreadyOffered,
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoPrimaryContainer),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("menu_offer_draw")
+                            ) {
+                                Icon(imageVector = Icons.Default.Handshake, contentDescription = null, tint = BentoPrimaryDark)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (alreadyOffered) "Draw Offer Sent" else "Offer Draw",
+                                    color = BentoPrimaryDark,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
 
-                    if (uiState.gameMode == GameMode.PASS_AND_PLAY) {
+                        Button(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Room Code", onlineMatch.roomCode))
+                                Toast.makeText(context, "Room code ${onlineMatch.roomCode} copied!", Toast.LENGTH_SHORT).show()
+                                showPauseMenu = false
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoSurfaceVariant),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("menu_copy_room_code")
+                        ) {
+                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, tint = BentoTextPrimary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Room Code: ${onlineMatch.roomCode}", color = BentoTextPrimary, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (!uiState.gameState.isGameOver && onlineMatch.isActive) {
+                            Button(
+                                onClick = {
+                                    showPauseMenu = false
+                                    showSurrenderConfirmDialog = true
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoErrorContainer),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("menu_resign_match")
+                            ) {
+                                Icon(imageVector = Icons.Default.Flag, contentDescription = null, tint = BentoError)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Surrender / Resign", color = BentoError, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                showPauseMenu = false
+                                onBackToOnlineLobby()
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("menu_online_lobby")
+                        ) {
+                            Icon(imageVector = Icons.Default.Public, contentDescription = null, tint = BentoPrimary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Back to Online Arena", color = BentoPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
                         Button(
                             onClick = {
                                 showPauseMenu = false
-                                onUndo()
+                                onOpenSaveLoad()
                             },
-                            enabled = uiState.undoStack.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimaryContainer),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("menu_save_game")
+                        ) {
+                            Icon(imageVector = Icons.Default.BookmarkBorder, contentDescription = null, tint = BentoPrimaryDark)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save / Load Match", color = BentoPrimaryDark, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (uiState.gameMode == GameMode.PASS_AND_PLAY) {
+                            Button(
+                                onClick = {
+                                    showPauseMenu = false
+                                    onUndo()
+                                },
+                                enabled = uiState.undoStack.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoSurfaceVariant),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("menu_undo_move")
+                            ) {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = null, tint = BentoTextPrimary)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (uiState.undoStack.isNotEmpty()) "Undo Last Move (${uiState.undoStack.size})" else "Undo Last Move",
+                                    color = BentoTextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                showPauseMenu = false
+                                onRematch()
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = BentoSurfaceVariant),
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("menu_undo_move")
+                            modifier = Modifier.fillMaxWidth().testTag("menu_restart_match")
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = null, tint = BentoTextPrimary)
+                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = BentoTextPrimary)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (uiState.undoStack.isNotEmpty()) "Undo Last Move (${uiState.undoStack.size})" else "Undo Last Move",
-                                color = BentoTextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Restart Match", color = BentoTextPrimary, fontWeight = FontWeight.Bold)
                         }
-                    }
 
-                    Button(
-                        onClick = {
-                            showPauseMenu = false
-                            onRematch()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BentoSurfaceVariant),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("menu_restart_match")
-                    ) {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = BentoTextPrimary)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Restart Match", color = BentoTextPrimary, fontWeight = FontWeight.Bold)
-                    }
-
-                    Button(
-                        onClick = {
-                            showPauseMenu = false
-                            showSurrenderConfirmDialog = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BentoErrorContainer),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("menu_resign_match")
-                    ) {
-                        Icon(imageVector = Icons.Default.Flag, contentDescription = null, tint = BentoError)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Surrender / Resign", color = BentoError, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = {
+                                showPauseMenu = false
+                                showSurrenderConfirmDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoErrorContainer),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("menu_resign_match")
+                        ) {
+                            Icon(imageVector = Icons.Default.Flag, contentDescription = null, tint = BentoError)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Surrender / Resign", color = BentoError, fontWeight = FontWeight.Bold)
+                        }
                     }
 
                     OutlinedButton(
@@ -781,7 +1081,7 @@ fun GameScreen(
                         color = BentoTextSecondary,
                         lineHeight = 16.sp
                     )
-                    val currentElo = uiState.currentUserProfile?.elo ?: 1200
+                    val currentElo = uiState.currentUserProfile?.elo ?: 1500
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -825,14 +1125,19 @@ fun GameScreen(
 
     // Match End Dialog
     if (uiState.showEndDialog) {
+        val rematchOfferedByMe = isOnlineMatch && onlineMatch?.rematchOfferedByUid == currentUid && !currentUid.isNullOrBlank()
+        val rematchOfferedByOpp = isOnlineMatch && !onlineMatch?.rematchOfferedByUid.isNullOrBlank() && onlineMatch?.rematchOfferedByUid != currentUid
         MatchEndDialog(
             state = uiState.gameState,
-            onRematch = onRematch,
+            onRematch = if (isOnlineMatch) onBackToOnlineLobby else onRematch,
             onMainMenu = onMainMenu,
-            isOnlineMode = true,
+            isOnlineMode = isOnlineMatch || uiState.isOnlineUser,
             eloDelta = uiState.onlineEloDelta,
             currentElo = uiState.currentUserProfile?.elo,
-            onlineMctsTrained = true
+            onlineMctsTrained = true,
+            rematchOfferedByMe = rematchOfferedByMe,
+            rematchOfferedByOpponent = rematchOfferedByOpp,
+            onOfferOrAcceptRematch = onOfferOrAcceptOnlineRematch
         )
     }
 }

@@ -8,7 +8,7 @@ import com.example.ui.components.VictoryCelebrationOverlay
 /**
  * Match End UI Component delegating to the specialized VictoryCelebrationOverlay
  * with real-time physics particle animations, victorious player spotlight,
- * and optional Online Elo rating delta.
+ * and optional Online Elo rating delta & Rematch controls.
  */
 @Composable
 fun MatchEndDialog(
@@ -19,6 +19,9 @@ fun MatchEndDialog(
     eloDelta: Int? = null,
     currentElo: Int? = null,
     onlineMctsTrained: Boolean = false,
+    rematchOfferedByMe: Boolean = false,
+    rematchOfferedByOpponent: Boolean = false,
+    onOfferOrAcceptRematch: () -> Unit = onRematch,
     modifier: Modifier = Modifier
 ) {
     VictoryCelebrationOverlay(
@@ -29,6 +32,9 @@ fun MatchEndDialog(
         eloDelta = eloDelta,
         currentElo = currentElo,
         onlineMctsTrained = onlineMctsTrained,
+        rematchOfferedByMe = rematchOfferedByMe,
+        rematchOfferedByOpponent = rematchOfferedByOpponent,
+        onOfferOrAcceptRematch = onOfferOrAcceptRematch,
         modifier = modifier
     )
 }

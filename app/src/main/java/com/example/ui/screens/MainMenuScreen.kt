@@ -51,6 +51,7 @@ fun MainMenuScreen(
     onSyncMctsBrain: () -> Unit = {},
     onSignInWithGoogle: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    onOpenOnlineLobby: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedMode by remember { mutableStateOf(GameMode.VS_AI) }
@@ -315,7 +316,7 @@ fun MainMenuScreen(
                         }
 
                         // Rating badge
-                        val elo = userProfile?.elo ?: 1200
+                        val elo = userProfile?.elo ?: 1500
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
@@ -394,46 +395,58 @@ fun MainMenuScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        GameMode.entries.forEach { mode ->
-                            val isSelected = selectedMode == mode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSelected) BentoPrimaryDark else BentoSurfaceVariant)
-                                    .border(1.dp, if (isSelected) BentoPrimaryDark else BentoBorder, RoundedCornerShape(14.dp))
-                                    .clickable { selectedMode = mode }
-                                    .padding(vertical = 10.dp, horizontal = 6.dp)
-                                    .testTag("mode_${mode.name.lowercase()}"),
-                                contentAlignment = Alignment.Center
+                        GameMode.entries.chunked(2).forEach { rowModes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = when (mode) {
-                                            GameMode.VS_AI -> Icons.Default.SmartToy
-                                            GameMode.PASS_AND_PLAY -> Icons.Default.People
-                                            GameMode.AI_VS_AI -> Icons.Default.AutoMode
-                                        },
-                                        contentDescription = null,
-                                        tint = if (isSelected) Color.White else BentoPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = when (mode) {
-                                            GameMode.VS_AI -> "Play vs MCTS"
-                                            GameMode.PASS_AND_PLAY -> "Pass & Play"
-                                            GameMode.AI_VS_AI -> "Self-Play Train"
-                                        },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else BentoTextPrimary,
-                                        textAlign = TextAlign.Center
-                                    )
+                                rowModes.forEach { mode ->
+                                    val isSelected = selectedMode == mode
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 52.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isSelected) BentoPrimaryDark else BentoSurfaceVariant)
+                                            .border(1.dp, if (isSelected) BentoPrimaryDark else BentoBorder, RoundedCornerShape(14.dp))
+                                            .clickable { selectedMode = mode }
+                                            .padding(vertical = 10.dp, horizontal = 6.dp)
+                                            .testTag("mode_${mode.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = when (mode) {
+                                                    GameMode.VS_AI -> Icons.Default.SmartToy
+                                                    GameMode.ONLINE -> Icons.Default.Public
+                                                    GameMode.PASS_AND_PLAY -> Icons.Default.People
+                                                    GameMode.AI_VS_AI -> Icons.Default.AutoMode
+                                                },
+                                                contentDescription = null,
+                                                tint = if (isSelected) Color.White else BentoPrimary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = when (mode) {
+                                                    GameMode.VS_AI -> "Play vs MCTS"
+                                                    GameMode.ONLINE -> "Play Online"
+                                                    GameMode.PASS_AND_PLAY -> "Pass & Play"
+                                                    GameMode.AI_VS_AI -> "Self-Play Train"
+                                                },
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected) Color.White else BentoTextPrimary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -478,6 +491,16 @@ fun MainMenuScreen(
                                 }
                             }
                         }
+                    } else if (selectedMode == GameMode.ONLINE) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = BentoBorderLight, thickness = 0.8.dp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Chess.com-style live multiplayer powered by Cloud Firestore: Quick Match pairing, Friend Room Codes, live clocks, draw offers, rematches & CBE-v2 Elo.",
+                            fontSize = 9.5.sp,
+                            color = BentoTextSecondary,
+                            lineHeight = 13.sp
+                        )
                     } else if (selectedMode == GameMode.AI_VS_AI) {
                         Spacer(modifier = Modifier.height(12.dp))
                         HorizontalDivider(color = BentoBorderLight, thickness = 0.8.dp)
@@ -739,14 +762,18 @@ fun MainMenuScreen(
         item {
             Button(
                 onClick = {
-                    onStartGame(
-                        selectedMode,
-                        humanFaction,
-                        activeMercenaries,
-                        selectedTimer,
-                        selectedTurnTimer,
-                        autoFlipState
-                    )
+                    if (selectedMode == GameMode.ONLINE) {
+                        onOpenOnlineLobby()
+                    } else {
+                        onStartGame(
+                            selectedMode,
+                            humanFaction,
+                            activeMercenaries,
+                            selectedTimer,
+                            selectedTurnTimer,
+                            autoFlipState
+                        )
+                    }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary),
                 shape = RoundedCornerShape(20.dp),
@@ -760,7 +787,7 @@ fun MainMenuScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = if (selectedMode == GameMode.ONLINE) Icons.Default.Public else Icons.Default.PlayArrow,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
@@ -768,6 +795,7 @@ fun MainMenuScreen(
                     Text(
                         text = when (selectedMode) {
                             GameMode.VS_AI -> "START MATCH VS MCTS AI"
+                            GameMode.ONLINE -> "ENTER ONLINE ARENA"
                             GameMode.PASS_AND_PLAY -> "START PASS & PLAY"
                             GameMode.AI_VS_AI -> "LAUNCH MCTS SELF-PLAY"
                         },

@@ -66,6 +66,9 @@ fun VictoryCelebrationOverlay(
     eloDelta: Int? = null,
     currentElo: Int? = null,
     onlineMctsTrained: Boolean = false,
+    rematchOfferedByMe: Boolean = false,
+    rematchOfferedByOpponent: Boolean = false,
+    onOfferOrAcceptRematch: () -> Unit = onRematch,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -155,9 +158,9 @@ fun VictoryCelebrationOverlay(
 
                     VerticalDivider(modifier = Modifier.height(20.dp), color = BentoBorderLight)
 
-                    // Quick Rematch / Online Lobby Button
+                    // Quick Rematch / Online Rematch Button
                     Button(
-                        onClick = onRematch,
+                        onClick = if (isOnlineMode && !rematchOfferedByMe) onOfferOrAcceptRematch else onRematch,
                         colors = ButtonDefaults.buttonColors(containerColor = primaryVictorColor),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -165,7 +168,13 @@ fun VictoryCelebrationOverlay(
                     ) {
                         Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text(if (isOnlineMode) "Arena" else "Rematch", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        val quickLabel = when {
+                            !isOnlineMode -> "Rematch"
+                            rematchOfferedByOpponent -> "Accept Rematch"
+                            rematchOfferedByMe -> "Lobby"
+                            else -> "Rematch"
+                        }
+                        Text(quickLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
 
                     // Quick Menu Button
@@ -198,8 +207,11 @@ fun VictoryCelebrationOverlay(
                     eloDelta = eloDelta,
                     currentElo = currentElo,
                     onlineMctsTrained = onlineMctsTrained,
+                    rematchOfferedByMe = rematchOfferedByMe,
+                    rematchOfferedByOpponent = rematchOfferedByOpponent,
                     onInspectBoard = { isDismissedForInspection = true },
                     onRematch = onRematch,
+                    onOfferOrAcceptRematch = onOfferOrAcceptRematch,
                     onMainMenu = onMainMenu,
                     context = context
                 )
@@ -345,8 +357,11 @@ private fun VictoryDialogCard(
     eloDelta: Int?,
     currentElo: Int?,
     onlineMctsTrained: Boolean,
+    rematchOfferedByMe: Boolean,
+    rematchOfferedByOpponent: Boolean,
     onInspectBoard: () -> Unit,
     onRematch: () -> Unit,
+    onOfferOrAcceptRematch: () -> Unit,
     onMainMenu: () -> Unit,
     context: Context
 ) {
@@ -668,7 +683,11 @@ private fun VictoryDialogCard(
                 }
 
                 Button(
-                    onClick = onRematch,
+                    onClick = if (isOnlineMode) {
+                        if (rematchOfferedByMe) onRematch else onOfferOrAcceptRematch
+                    } else {
+                        onRematch
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = primaryVictorColor),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.2f).testTag("button_rematch"),
@@ -676,7 +695,13 @@ private fun VictoryDialogCard(
                 ) {
                     Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isOnlineMode) "Online Arena" else "Rematch", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    val btnLabel = when {
+                        !isOnlineMode -> "Rematch"
+                        rematchOfferedByOpponent -> "Accept Rematch"
+                        rematchOfferedByMe -> "Online Arena"
+                        else -> "Offer Rematch"
+                    }
+                    Text(btnLabel, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }

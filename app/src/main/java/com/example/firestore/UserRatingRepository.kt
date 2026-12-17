@@ -185,7 +185,9 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
         displayName: String?,
         userFaction: String,
         movesCount: Int,
-        modeName: String = "VS_AI"
+        modeName: String = "VS_AI",
+        opponentElo: Int = 1500,
+        opponentUncertainty: Double = 150.0
     ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
         val path = "users/$userId"
         try {
@@ -200,8 +202,8 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
                 playerUncertainty = currentProfile.uncertainty,
                 playerStreakCharges = currentProfile.streakCharges,
                 playerResiduals = currentProfile.residuals,
-                opponentElo = 1500,
-                opponentUncertainty = 150.0,
+                opponentElo = opponentElo,
+                opponentUncertainty = opponentUncertainty,
                 isFirstTurn = isFirst,
                 actualScore = 0.0
             )
@@ -257,7 +259,9 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
         isDraw: Boolean,
         userFaction: String,
         movesCount: Int,
-        modeName: String = "VS_AI"
+        modeName: String = "VS_AI",
+        opponentElo: Int = 1500,
+        opponentUncertainty: Double = 150.0
     ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
         val path = "users/$userId"
         try {
@@ -278,8 +282,8 @@ class UserRatingRepository(private val db: FirebaseFirestore) {
                 playerUncertainty = currentProfile.uncertainty,
                 playerStreakCharges = currentProfile.streakCharges,
                 playerResiduals = currentProfile.residuals,
-                opponentElo = 1500,
-                opponentUncertainty = 150.0,
+                opponentElo = opponentElo,
+                opponentUncertainty = opponentUncertainty,
                 isFirstTurn = isFirst,
                 actualScore = actualScore
             )
