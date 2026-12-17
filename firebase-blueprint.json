@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with Elo rating and match statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth user ID" },
+        "displayName": { "type": "string", "description": "Display name of player" },
+        "elo": { "type": "integer", "description": "Current player Elo rating" },
+        "wins": { "type": "integer", "description": "Total matches won" },
+        "losses": { "type": "integer", "description": "Total matches lost" },
+        "draws": { "type": "integer", "description": "Total drawn matches" },
+        "surrenders": { "type": "integer", "description": "Total matches surrendered" },
+        "gamesPlayed": { "type": "integer", "description": "Total completed games" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account registration timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last profile update timestamp" }
+      },
+      "required": ["userId", "displayName", "elo", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Detailed match history record with Elo rating adjustments.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "description": "Unique match identifier" },
+        "userId": { "type": "string", "description": "Player UID" },
+        "mode": { "type": "string", "description": "Game mode" },
+        "outcome": { "type": "string", "enum": ["WIN", "LOSS", "DRAW", "SURRENDER"], "description": "Match result outcome" },
+        "winnerFaction": { "type": "string", "description": "Winning faction or DRAW" },
+        "userFaction": { "type": "string", "description": "Faction player commanded" },
+        "movesCount": { "type": "integer", "description": "Number of half-moves or full moves" },
+        "eloBefore": { "type": "integer", "description": "Rating before match" },
+        "eloAfter": { "type": "integer", "description": "Rating after match" },
+        "eloDelta": { "type": "integer", "description": "Elo delta from match" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Match timestamp" }
+      },
+      "required": ["matchId", "userId", "outcome", "createdAt"]
+    },
+    "MctsBrainNode": {
+      "title": "MctsBrainNode",
+      "description": "Aggregated collective MCTS neural heuristics for a unique board position hash.",
+      "type": "object",
+      "properties": {
+        "visits": { "type": "integer", "description": "Total simulation visits" },
+        "whiteWins": { "type": "number", "description": "Total white wins reward" },
+        "blackWins": { "type": "number", "description": "Total black wins reward" },
+        "draws": { "type": "number", "description": "Total draws reward" },
+        "bestMove": { "type": "string", "description": "Best recommended move notation" },
+        "moveVisits": { "type": "object", "description": "Map of move notation to visit counts" },
+        "moveScores": { "type": "object", "description": "Map of move notation to cumulative scores" },
+        "lastUpdated": { "type": "integer", "description": "Unix timestamp ms of last update" }
+      },
+      "required": ["visits"]
+    },
+    "MctsGlobalStats": {
+      "title": "MctsGlobalStats",
+      "description": "Global telemetry tracking collective MCTS brain scale.",
+      "type": "object",
+      "properties": {
+        "totalGamesPlayed": { "type": "integer", "description": "Total games fed into brain" },
+        "totalUniquePositions": { "type": "integer", "description": "Unique positions recorded" },
+        "totalSimulations": { "type": "integer", "description": "Total Monte Carlo simulations aggregated" },
+        "lastActive": { "type": "integer", "description": "Timestamp ms of latest sync" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile with Elo rating and stats."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": "MatchRecord",
+      "description": "Match history records per user."
+    },
+    "/sovereign_mcts_brain/{positionHash}": {
+      "schema": "MctsBrainNode",
+      "description": "Collective MCTS knowledge graph."
+    },
+    "/sovereign_mcts_meta/{statId}": {
+      "schema": "MctsGlobalStats",
+      "description": "Global MCTS brain training telemetry."
+    }
+  }
+}

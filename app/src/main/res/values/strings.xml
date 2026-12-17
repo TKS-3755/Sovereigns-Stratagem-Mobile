@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Sovereign</string>
+    <string name="online_arena_title">ONLINE ARENA</string>
+    <string name="online_arena_subtitle">Ranked Elo • Friends &amp; Worldwide • Trains MCTS</string>
+    <string name="online_sign_in_heading">Enter the Ranked Arena</string>
+    <string name="online_sign_in_body">Sign in with your Google account to track your competitive Elo rating, challenge friends with room codes, match worldwide, and train the Collective MCTS AI from every battle.</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+</resources>

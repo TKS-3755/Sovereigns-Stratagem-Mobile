@@ -1,0 +1,7 @@
+{
+  "name": "Sovereign's Stratagem",
+  "description": "Deterministic spatial control board game (v5.5) with 11x11 grid, draftable mercenary units, mimic shapeshifter mechanics, and centralized Monte Carlo Tree Search (MCTS) AI learning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

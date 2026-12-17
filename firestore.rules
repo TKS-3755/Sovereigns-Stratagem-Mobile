@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
+             data.elo is int && data.elo >= 100 && data.elo <= 5000 &&
+             (!('wins' in data) || data.wins is int) &&
+             (!('losses' in data) || data.losses is int) &&
+             (!('draws' in data) || data.draws is int) &&
+             (!('surrenders' in data) || data.surrenders is int) &&
+             (!('gamesPlayed' in data) || data.gamesPlayed is int) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidMatchRecord(data) {
+      return data.matchId is string && data.matchId.size() > 0 && data.matchId.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.outcome is string && data.outcome in ['WIN', 'LOSS', 'DRAW', 'SURRENDER'] &&
+             (!('mode' in data) || (data.mode is string && data.mode.size() <= 50)) &&
+             (!('winnerFaction' in data) || (data.winnerFaction is string && data.winnerFaction.size() <= 20)) &&
+             (!('userFaction' in data) || (data.userFaction is string && data.userFaction.size() <= 20)) &&
+             (!('movesCount' in data) || data.movesCount is int) &&
+             (!('eloBefore' in data) || data.eloBefore is int) &&
+             (!('eloAfter' in data) || data.eloAfter is int) &&
+             (!('eloDelta' in data) || data.eloDelta is int) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMctsNode(data) {
+      return data.visits is int && data.visits >= 0 &&
+             (!('whiteWins' in data) || data.whiteWins is number) &&
+             (!('blackWins' in data) || data.blackWins is number) &&
+             (!('draws' in data) || data.draws is number) &&
+             (!('bestMove' in data) || (data.bestMove is string && data.bestMove.size() <= 32)) &&
+             (!('moveVisits' in data) || (data.moveVisits is map && data.moveVisits.size() <= 100)) &&
+             (!('moveScores' in data) || (data.moveScores is map && data.moveScores.size() <= 100)) &&
+             (!('lastUpdated' in data) || data.lastUpdated is int);
+    }
+
+    function isValidMctsMeta(data) {
+      return (!('totalGamesPlayed' in data) || data.totalGamesPlayed is int) &&
+             (!('totalUniquePositions' in data) || data.totalUniquePositions is int) &&
+             (!('totalSimulations' in data) || data.totalSimulations is int) &&
+             (!('lastActive' in data) || data.lastActive is int);
+    }
+
+    // User Profile: Isolated by UID
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming());
+
+      // Match History subcollection
+      match /matches/{matchId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         isValidMatchRecord(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Global MCTS Collective Brain Knowledge
+    match /sovereign_mcts_brain/{positionHash} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidMctsNode(incoming());
+      allow delete: if false;
+    }
+
+    // Global MCTS Meta Telemetry
+    match /sovereign_mcts_meta/{statId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidMctsMeta(incoming());
+      allow delete: if false;
+    }
+  }
+}
