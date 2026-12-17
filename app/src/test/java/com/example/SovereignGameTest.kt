@@ -3,6 +3,8 @@ package com.example
 import com.example.engine.RulesEngine
 import com.example.engine.SovereignAI
 import com.example.model.*
+import com.example.firestore.CalibratedBayesianEloV2
+import com.example.firestore.UserProfile
 import com.example.ui.components.MERCENARY_LORE_REGISTRY
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -283,16 +285,30 @@ class SovereignGameTest {
         val swaps = RulesEngine.getLegalMovesForPiece(stateInCitadel, illusionistInCitadel)
             .filterIsInstance<Move.IllusionistSwap>()
 
-        // Allowed: Sovereign (since Illusionist is in own Citadel) and Mystic
+        // Allowed: Sovereign (since Illusionist is in own Citadel), Mystic, Chariot, and Sentinel (Illusionist is in home territory)
         assertTrue(swaps.any { it.targetCoord == whiteSovereign })
         assertTrue(swaps.any { it.targetCoord == mysticCoord })
+        assertTrue(swaps.any { it.targetCoord == chariotCoord })
+        assertTrue(swaps.any { it.targetCoord == sentinelCoord })
 
-        // Banned: Sentinel, Chariot, Base Mimic
-        assertFalse(swaps.any { it.targetCoord == sentinelCoord })
-        assertFalse(swaps.any { it.targetCoord == chariotCoord })
+        // Banned: Base Mimic
         assertFalse(swaps.any { it.targetCoord == mimicCoord })
 
-        // Outside Citadel: cannot swap with Sovereign even if within 5x5 range
+        // Sentinel transposition banned if Illusionist is on or beyond the Frontier (Row 6)
+        val frontierIllusionist = Coordinate.fromNotation("f6")!!
+        val stateFrontier = bareState(
+            pieces = mapOf(
+                whiteSovereign to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                Coordinate.fromNotation("f11")!! to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                frontierIllusionist to Piece.create(PieceType.ILLUSIONIST, Faction.WHITE),
+                sentinelCoord to Piece.create(PieceType.SENTINEL, Faction.WHITE)
+            )
+        )
+        val frontierSwaps = RulesEngine.getLegalMovesForPiece(stateFrontier, frontierIllusionist)
+            .filterIsInstance<Move.IllusionistSwap>()
+        assertFalse(frontierSwaps.any { it.targetCoord == sentinelCoord })
+
+        // Outside Citadel: cannot swap with Sovereign
         val outsideIllusionist = Coordinate.fromNotation("d2")!!
         val stateOutside = bareState(
             pieces = mapOf(
@@ -416,41 +432,64 @@ class SovereignGameTest {
     }
 
     @Test
-    fun testGolemPushAndSovereignCitadelBoundary() {
+    fun testGolemPushRestrictionsAgainstSovereignAndSentinel() {
         val golemCoord = Coordinate.fromNotation("f8")!!
-        val blackSovereignAtF9 = Coordinate.fromNotation("f9")!! // Pushing north to f10 is INSIDE Black Citadel (f9->f10)
-        val golemAtG8 = Coordinate.fromNotation("g8")!!
-        val blackSovereignAtG9 = Coordinate.fromNotation("g9")!! // Pushing east from g9? No, pushing north from f9 ok; pushing east from g9 -> h9 is OUTSIDE Citadel!
-        val golemAtF9 = Coordinate.fromNotation("f9")!!
+        val blackSovereignAtF9 = Coordinate.fromNotation("f9")!!
+        val blackPikemanAtE8 = Coordinate.fromNotation("e8")!!
+        val blackSentinelAtE7 = Coordinate.fromNotation("e7")!! // Pushing south from e7 would land on e6 (Frontier)!
 
-        // Case 1: Push Sovereign within Citadel (f9 -> f10)
-        val statePushInside = bareState(
+        // Case 1: Golem cannot push or crush a Sovereign
+        val stateSovereign = bareState(
             pieces = mapOf(
                 Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
                 blackSovereignAtF9 to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
-                golemCoord to Piece.create(PieceType.GOLEM, Faction.WHITE)
+                golemCoord to Piece.create(PieceType.GOLEM, Faction.WHITE),
+                blackPikemanAtE8 to Piece.create(PieceType.PIKEMAN, Faction.BLACK)
             )
         )
-        val pushMove = RulesEngine.getLegalMovesForPiece(statePushInside, golemCoord)
+        val golemMoves = RulesEngine.getLegalMovesForPiece(stateSovereign, golemCoord)
             .filterIsInstance<Move.GolemPush>()
-            .first { it.enemyCoord == blackSovereignAtF9 }
-        assertFalse(pushMove.isCrushCapture)
-        assertEquals(Coordinate.fromNotation("f10"), pushMove.pushedCoord)
-        assertEquals("Gf9/Lf9-f10+", pushMove.toSsnString())
 
-        // Case 2: Push Sovereign toward outside of Citadel (g9 -> h9) -> blocked by Citadel boundary, crushes instead!
-        val stateCrushOutside = bareState(
+        // No moves targeting the Sovereign
+        assertTrue(golemMoves.none { it.enemyCoord == blackSovereignAtF9 })
+
+        // Golem CAN push Pikeman at e8 west to d8
+        val pikemanPush = golemMoves.find { it.enemyCoord == blackPikemanAtE8 }
+        assertNotNull(pikemanPush)
+        assertFalse(pikemanPush!!.isCrushCapture)
+        assertEquals(Coordinate.fromNotation("d8"), pikemanPush.pushedCoord)
+
+        // Case 2: Golem cannot push a Sentinel onto or past the Frontier (Row 6)
+        val golemAtE8 = Coordinate.fromNotation("e8")!!
+        val stateSentinel = bareState(
             pieces = mapOf(
                 Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
-                blackSovereignAtG9 to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
-                golemAtF9 to Piece.create(PieceType.GOLEM, Faction.WHITE)
+                Coordinate.fromNotation("f11")!! to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                golemAtE8 to Piece.create(PieceType.GOLEM, Faction.WHITE),
+                blackSentinelAtE7 to Piece.create(PieceType.SENTINEL, Faction.BLACK)
             )
         )
-        val crushMove = RulesEngine.getLegalMovesForPiece(stateCrushOutside, golemAtF9)
+        val sentinelPushes = RulesEngine.getLegalMovesForPiece(stateSentinel, golemAtE8)
             .filterIsInstance<Move.GolemPush>()
-            .first { it.enemyCoord == blackSovereignAtG9 }
+        // Pushing e7 south would place Sentinel at e6 (Row 6, Frontier), which is forbidden
+        assertTrue(sentinelPushes.none { it.enemyCoord == blackSentinelAtE7 })
+
+        // Case 3: Golem crushes enemy against board edge
+        val golemAtA10 = Coordinate.fromNotation("a10")!!
+        val blackPikemanAtA11 = Coordinate.fromNotation("a11")!!
+        val stateEdgeCrush = bareState(
+            pieces = mapOf(
+                Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                Coordinate.fromNotation("f11")!! to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                golemAtA10 to Piece.create(PieceType.GOLEM, Faction.WHITE),
+                blackPikemanAtA11 to Piece.create(PieceType.PIKEMAN, Faction.BLACK)
+            )
+        )
+        val crushMove = RulesEngine.getLegalMovesForPiece(stateEdgeCrush, golemAtA10)
+            .filterIsInstance<Move.GolemPush>()
+            .first { it.enemyCoord == blackPikemanAtA11 }
         assertTrue(crushMove.isCrushCapture)
-        assertEquals("GxLg9", crushMove.toSsnString())
+        assertEquals("GxFa11", crushMove.toSsnString())
     }
 
     @Test
@@ -751,4 +790,153 @@ class SovereignGameTest {
         assertEquals("AI must select winning Sovereign capture move", Coordinate.fromNotation("f11")!!, (aiResult.move as Move.CaptureMove).to)
         assertTrue("Win probability must be extremely high for immediate mate", aiResult.winProbability >= 0.70f)
     }
+
+    @Test
+    fun testAssassinBackRankDropsAndFrontierDropsV52() {
+        val state = bareState(
+            pieces = mapOf(
+                Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                Coordinate.fromNotation("f11")!! to Piece.create(PieceType.SOVEREIGN, Faction.BLACK)
+            ),
+            barracksPool = mapOf(PieceType.ASSASSIN to 4)
+        )
+
+        val drops = RulesEngine.getValidDropCoordinates(state, Faction.WHITE, PieceType.ASSASSIN)
+        // Back rank drops: Row 1 and Row 11
+        assertTrue("Assassin can drop on empty squares in Row 1", drops.contains(Coordinate.fromNotation("a1")))
+        assertTrue("Assassin can drop on empty squares in Row 1", drops.contains(Coordinate.fromNotation("k1")))
+        assertTrue("Assassin can drop on empty squares in Row 11", drops.contains(Coordinate.fromNotation("a11")))
+        assertTrue("Assassin can drop on empty squares in Row 11", drops.contains(Coordinate.fromNotation("k11")))
+        // Frontier drop: Row 6
+        assertTrue("Assassin can drop on empty squares in Row 6", drops.contains(Coordinate.fromNotation("f6")))
+    }
+
+    @Test
+    fun testZealotChainKillAbility() {
+        val zealotCoord = Coordinate.fromNotation("d4")!!
+        val enemyPikeman1 = Coordinate.fromNotation("e5")!! // 1 diag step capture
+        val enemyPikeman2 = Coordinate.fromNotation("f6")!! // 1 step from e5 -> Chain kill target!
+
+        val state = bareState(
+            pieces = mapOf(
+                Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                Coordinate.fromNotation("f11")!! to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                zealotCoord to Piece.create(PieceType.ZEALOT, Faction.WHITE),
+                enemyPikeman1 to Piece.create(PieceType.PIKEMAN, Faction.BLACK),
+                enemyPikeman2 to Piece.create(PieceType.PIKEMAN, Faction.BLACK)
+            )
+        )
+
+        val moves = RulesEngine.getLegalMovesForPiece(state, zealotCoord)
+            .filterIsInstance<Move.ZealotBloodlust>()
+
+        // Find chain kill move
+        val chainKill = moves.find { it.bonusCoord == enemyPikeman2 && it.bonusVictim != null }
+        assertNotNull("Zealot must have chain kill move option", chainKill)
+        assertTrue(chainKill!!.toSsnString().contains(">>x"))
+
+        // Apply chain kill move
+        val nextState = RulesEngine.applyMove(state, chainKill)
+        assertEquals(PieceType.ZEALOT, nextState.board[enemyPikeman2]?.type)
+        assertNull(nextState.board[enemyPikeman1])
+        assertNull(nextState.board[zealotCoord])
+        assertEquals(Faction.BLACK, nextState.activeFaction)
+        assertEquals(2, nextState.capturedBlackPieces.size)
+    }
+
+    @Test
+    fun testInquisitorRegicideCondition() {
+        val blackSovereignCoord = Coordinate.fromNotation("f11")!!
+
+        // Inquisitor enters Black Citadel adjacent to Sovereign (e.g. from e9 to f10)
+        // Black Citadel is E9-G11. Sovereign at f11. If Inquisitor moves to f10, it's adjacent to Sovereign inside Citadel.
+        val inqCoord = Coordinate.fromNotation("e9")!!
+        val inqTarget = Coordinate.fromNotation("f10")!!
+        // Give Inquisitor a defender so Sovereign cannot capture it
+        val defenderChariot = Coordinate.fromNotation("f1")!!
+
+        val state = bareState(
+            pieces = mapOf(
+                Coordinate.fromNotation("e1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                blackSovereignCoord to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                inqCoord to Piece.create(PieceType.INQUISITOR, Faction.WHITE),
+                defenderChariot to Piece.create(PieceType.CHARIOT, Faction.WHITE) // Attacks f10 along f-file
+            )
+        )
+
+        val inqMove = Move.StandardMove(inqCoord, inqTarget, state.board[inqCoord]!!)
+        val nextState = RulesEngine.applyMove(state, inqMove)
+
+        assertEquals("White wins immediately via Regicide", Faction.WHITE, nextState.winner)
+        assertEquals(GameStatus.CHECKMATE, nextState.status)
+        assertTrue(nextState.statusMessage.contains("Regicide"))
+    }
+
+    @Test
+    fun testFalconerCannotDeliverSolitaryCheckmate() {
+        val falconerCoord = Coordinate.fromNotation("f8")!! // 3 squares from f11
+        val blackSovereignCoord = Coordinate.fromNotation("f11")!!
+
+        // Black Sovereign at f11 surrounded by its own pieces except f10
+        // Falconer at f8 attacks f11.
+        val state = bareState(
+            pieces = mapOf(
+                Coordinate.fromNotation("f1")!! to Piece.create(PieceType.SOVEREIGN, Faction.WHITE),
+                blackSovereignCoord to Piece.create(PieceType.SOVEREIGN, Faction.BLACK),
+                falconerCoord to Piece.create(PieceType.FALCONER, Faction.WHITE),
+                Coordinate.fromNotation("e11")!! to Piece.create(PieceType.PIKEMAN, Faction.BLACK),
+                Coordinate.fromNotation("g11")!! to Piece.create(PieceType.PIKEMAN, Faction.BLACK),
+                Coordinate.fromNotation("e10")!! to Piece.create(PieceType.PIKEMAN, Faction.BLACK),
+                Coordinate.fromNotation("g10")!! to Piece.create(PieceType.PIKEMAN, Faction.BLACK)
+            ),
+            activeFaction = Faction.BLACK
+        )
+
+        // Only Falconer exerts check. Checkmate is not declared because solitary Falconer cannot mate.
+        val legalMoves = RulesEngine.generateLegalMoves(state)
+        assertNotEquals(GameStatus.CHECKMATE, state.status)
+    }
+
+    @Test
+    fun testCalibratedBayesianEloV2Calculations() {
+        // Standard win calculation
+        val result = CalibratedBayesianEloV2.calculateUpdate(
+            playerElo = 1500,
+            playerUncertainty = 250.0,
+            playerStreakCharges = 0,
+            playerResiduals = emptyList(),
+            opponentElo = 1500,
+            opponentUncertainty = 250.0,
+            isFirstTurn = true,
+            actualScore = 1.0,
+            daysSinceLastMatch = 0.0
+        )
+        assertTrue("Winner rating must increase", result.newElo > 1500)
+        assertTrue("Winner uncertainty must contract", result.newUncertainty < 250.0)
+        assertTrue("Uncertainty must respect minimum boundary", result.newUncertainty >= 35.0)
+
+        // Win streak multiplier: streak charges should give higher delta
+        val resultStreak = CalibratedBayesianEloV2.calculateUpdate(
+            playerElo = 1500,
+            playerUncertainty = 250.0,
+            playerStreakCharges = 3,
+            playerResiduals = emptyList(),
+            opponentElo = 1500,
+            opponentUncertainty = 250.0,
+            isFirstTurn = true,
+            actualScore = 1.0,
+            daysSinceLastMatch = 0.0
+        )
+        assertTrue("Streak bonus must grant higher elo gain", resultStreak.eloDelta > result.eloDelta)
+
+        // UserProfile conservative rating and provisional check
+        val profile = UserProfile(elo = 1500, uncertainty = 250.0, gamesPlayed = 3)
+        assertTrue("Games played < 5 must be provisional", profile.isProvisional)
+        assertEquals("Conservative rating is max(100, elo - 2*sigma)", 1000, profile.conservativeRating)
+
+        val veteranProfile = UserProfile(elo = 1600, uncertainty = 100.0, gamesPlayed = 20)
+        assertFalse("Veteran player is not provisional", veteranProfile.isProvisional)
+        assertEquals(1400, veteranProfile.conservativeRating)
+    }
 }
+

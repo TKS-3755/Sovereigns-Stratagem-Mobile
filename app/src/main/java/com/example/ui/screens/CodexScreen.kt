@@ -411,15 +411,15 @@ private fun FullGddRulebookTab(onExportRulebook: () -> Unit) {
                 badge = "TURN STRUCTURE",
                 content = "On your turn, you MUST execute exactly ONE of two actions:\n\n" +
                         "ACTION 1: MANEUVER (Move or Capture)\n" +
-                        "Move one of your pieces on the board according to its unit rules. Capturing permanently removes the enemy piece from the game.\n\n" +
+                        "Move one of your pieces on the board according to its unit rules. Capturing permanently removes the enemy piece from the game. No friendly fire.\n\n" +
                         "ACTION 2: CALL TO ARMS (Draft & Drop)\n" +
                         "1. Discard 1 Draft Seal (5 seals max per game).\n" +
-                        "2. Choose 1 available Mercenary piece from the shared Barracks pool.\n" +
+                        "2. Choose 1 available Mercenary piece from the shared Barracks pool (4 pieces per class).\n" +
                         "3. Drop onto any empty square inside your Citadel OR adjacent (3x3 zone) to your Sovereign.\n" +
-                        "   * Exception (Assassin): May drop onto any empty square along Row 6 (The Frontier River).\n" +
+                        "   * Exception (Assassin): May drop onto any empty square along Row 6 (Frontier) OR onto back ranks of either army (Row 1 or Row 11).\n" +
                         "   * Inquisitor Aura: Neither player may draft-and-drop adjacent to any Inquisitor.\n\n" +
                         "⚠️ INSTANT THREAT RULE:\n" +
-                        "A dropped unit cannot immediately deliver Check on the turn it is placed."
+                        "A drop is illegal if the enemy Sovereign would be in check after placement for ANY reason (directly by the dropped unit or indirectly providing a screen)."
             )
         }
 
@@ -427,27 +427,53 @@ private fun FullGddRulebookTab(onExportRulebook: () -> Unit) {
             GddSectionCard(
                 title = "5. Base Units & Special Mechanics",
                 badge = "CORE RULES",
-                content = "• 👑 Sovereign (L): Moves 1 square in any direction inside its 3x3 Citadel. Cannot transpose with an Illusionist unless the Illusionist is inside its friendly Citadel.\n" +
-                        "• 🛡️ Sentinel (P): Jumps 1-2 squares orthogonally/diagonally in home territory only. Cannot transpose with Illusionist.\n" +
+                content = "• 👑 Sovereign (L): Moves 1 square in any direction inside its 3x3 Citadel. Cannot leave Citadel. If attacked only by Falconer, may step into Falconer threat square.\n" +
+                        "• 🛡️ Sentinel (P): Jumps 1-2 squares in home territory only. Cannot be pushed onto/past Row 6 by Golem. Cannot swap with Illusionist if Illusionist is on or beyond Row 6.\n" +
                         "• 🗡️ Pikeman (F) -> Veteran (V): Promotes only by actively stepping forward onto Row 6 (Frontier) or beyond—never via Illusionist swap.\n" +
-                        "• ⛓️ Inquisitor (Q): Cannot move on the turn immediately after moving. All adjacent pieces (friend or foe, including Sovereigns) lose abilities and cannot move for 1 full turn.\n" +
-                        "• 🦅 Falconer (T): Jumps 3 squares ortho/diag; cannot capture pieces, but CAN threaten/check the enemy Sovereign.\n" +
-                        "• 🧿 The Mimic / All Mighty (M): Base form moves 1 square orthogonally and cannot threaten the Sovereign or swap with Illusionist. Tournament Mimic copies Barracks units only (2-turn stationary); Household All Mighty is banned from tournaments."
+                        "• 🛷 Chariot (R): Moves orthogonally any distance; can be transposed by an Illusionist.\n" +
+                        "• 🪤 Illusionist (I): Transposition has unlimited board range (neither in enemy Citadel). Smoke Bomb: Cannot be captured for 1 turn after swap.\n" +
+                        "• 🦅 Falconer (T): Jumps 3 squares ortho/diag; cannot capture pieces, exerts check. Cannot deliver solitary checkmate!\n" +
+                        "• ⛓️ Inquisitor (Q): 1-turn cooldown. Step of Condemnation holds adjacent pieces for 1 full turn. Regicide: Entering Citadel adjacent to Sovereign wins unless Sovereign can immediately capture it!\n" +
+                        "• 🧱 Golem (G): Pushes enemy; crushes if blocked. Cannot push/crush Sovereign; cannot push Sentinel onto/past Row 6.\n" +
+                        "• 🌪️ Dervish (W): Leaps 2 squares over intervening piece; Cleave instantly captures adjacent enemy Pikemen/Veterans.\n" +
+                        "• 🧛 Necromancer (N): Moves 1-3 squares diagonally. Reanimates captured Pikeman adjacent.\n" +
+                        "• 🪓 Zealot (Z): Bloodlust allows bonus move to empty square OR enemy square to chain kill (capture second piece).\n" +
+                        "• 🧿 The Mimic / All Mighty (M): Tournament Mimic copies Barracks units (2-turn cooldown); Household All Mighty copies any unit (1-turn cooldown)."
             )
         }
 
         item {
             GddSectionCard(
-                title = "6. Victory, Draws, Momentum & Unwinnable Reset",
+                title = "6. Victory, Stalemate, Momentum & Unwinnable Reset",
                 badge = "VICTORY & DRAWS",
-                content = "1. CHECKMATE / IMMOBILIZATION:\n" +
-                        "Checkmating the enemy Sovereign—or immobilizing the opponent while you still have legal moves—wins the game. Mutual immobilization triggers an Unwinnable Reset if available, else a Draw.\n\n" +
-                        "2. THREEFOLD REPETITION (PERPETUAL THREAT):\n" +
-                        "If the exact same board position, turn, seals, and piece identities occur 3 times, the game is a Draw.\n\n" +
-                        "3. 50-MOVE CLAIMABLE & 80-MOVE LOW MOMENTUM DRAW:\n" +
-                        "If 50 full moves pass without a capture, promotion, or Call to Arms, either player may claim a Draw. After 30 consecutive moves without a capture, check, draft, or piece crossing the Frontier, the game enters Low Momentum; if Low Momentum + 80 full moves elapse, an automatic Draw occurs.\n\n" +
-                        "4. UNWINNABLE GAME RESET (ONCE PER MATCH):\n" +
-                        "If both players lack sufficient material to theoretically win and have 0 Draft Seals left, Draft Seals reset to 5 each and the Barracks refills (once per game)."
+                content = "1. CHECKMATE (WIN):\n" +
+                        "Delivering an inescapable attack to the enemy Sovereign wins the match.\n\n" +
+                        "2. REGICIDE (INSTANT WIN):\n" +
+                        "An Inquisitor steps into the enemy Citadel adjacent to the enemy Sovereign, provided it is defended or cannot be captured.\n\n" +
+                        "3. RESIGNATION / SURRENDER (WIN):\n" +
+                        "A player may surrender at any time via the game menu, immediately conceding and updating ratings.\n\n" +
+                        "4. STALEMATE (DRAW):\n" +
+                        "If a player is not in check and has no legal moves (including drops), the game ends immediately in a Draw by Stalemate.\n\n" +
+                        "5. THREEFOLD REPETITION (DRAW):\n" +
+                        "If the exact same board position occurs 3 times with the same player to move, an automatic Draw occurs. (Draft seals and Barracks counts are excluded; held piece status is included).\n\n" +
+                        "6. 50-MOVE & 80-MOVE LOW MOMENTUM DRAW:\n" +
+                        "50 moves without capture, draft, or promotion = Draw. 30 moves without capture/draft/river crossing enters Low Momentum; 80 moves = Automatic Draw.\n\n" +
+                        "7. UNWINNABLE GAME RESET (ONCE PER MATCH):\n" +
+                        "If both players lack sufficient material to force checkmate and have 0 seals left, seals reset to 5 and Barracks refills."
+            )
+        }
+
+        item {
+            GddSectionCard(
+                title = "7. Calibrated Bayesian Elo v2 (CBE-v2) Rating System",
+                badge = "RATING SYSTEM",
+                content = "Sovereign's Stratagem uses an enhanced Bayesian Elo rating system with dynamic uncertainty:\n\n" +
+                        "• Starting Baseline: μ = 1500, σ = 250 (Provisional status for first 10 matches).\n" +
+                        "• Scale Factor: S_scale = 340 (calibrated for 11x11 deterministic skill gap).\n" +
+                        "• Dynamic Uncertainty: Inactivity expansion τ = 20 / month, contraction factor c = 0.25 (range 35 ≤ σ ≤ 300).\n" +
+                        "• Skill Update: K = K_base * (σ / β) * (1 + streak bonus), where K_base = 64, β = 150, K_streak = 1.5 multiplier for 3+ win streaks.\n" +
+                        "• Anti-Sandbagging / Positive Streak: Consecutive wins accelerate skill gains while preserving volatility until calibrated.\n" +
+                        "• Conservative Rating: Displayed as max(100, round(μ - 2σ)) during provisional matches."
             )
         }
     }
@@ -479,11 +505,11 @@ private fun NotationRulesTab() {
                         "• Capture: Axd5 (Artillery captures d5)\n" +
                         "• Drop: K@e5 (Drop Assassin on e5)\n" +
                         "• Promotion: Fe6=V (Pikeman promotes to Veteran on Row 6)\n" +
-                        "• Check (+), Checkmate/Immobilization (#), Draw (= or 1/2-1/2)\n\n" +
+                        "• Check (+), Checkmate/Regicide (#), Draw (= or 1/2-1/2)\n\n" +
                         "SPECIAL ABILITY SYNTAX:\n" +
                         "• Illusionist Swap: I<>e4\n" +
                         "• Ranger Volley: S!xc5 (5 squares orthogonal, clear LOS)\n" +
-                        "• Zealot Bloodlust: Zxd5>>e6\n" +
+                        "• Zealot Bloodlust / Chain Kill: Zxd5>>e6 (Sprint) or Zxd5>>xxe6 (Chain kill)\n" +
                         "• Golem Push / Crush: Ge4/Fd5-d6 or GxFd5\n" +
                         "• Dervish Cleave: Wd5*xc4,xe4\n" +
                         "• Necromancer Reanimate: N+Fe4\n" +

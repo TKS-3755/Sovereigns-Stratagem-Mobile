@@ -173,12 +173,23 @@ object RulesEngine {
             }
         }
 
-        // 3. Assassin Frontier Infiltration (Row 6 -> rank index 5)
+        // 3. Assassin Infiltration: Frontier (Row 6) OR Back Ranks of either army (Row 1 or Row 11)
         if (mercenaryType == PieceType.ASSASSIN) {
             for (f in 0..10) {
+                // Row 6 (Frontier)
                 val frontierCoord = Coordinate(f, 5)
                 if (!state.board.containsKey(frontierCoord)) {
                     candidateCoords.add(frontierCoord)
+                }
+                // Row 1 (White back rank)
+                val r1Coord = Coordinate(f, 0)
+                if (!state.board.containsKey(r1Coord)) {
+                    candidateCoords.add(r1Coord)
+                }
+                // Row 11 (Black back rank)
+                val r11Coord = Coordinate(f, 10)
+                if (!state.board.containsKey(r11Coord)) {
+                    candidateCoords.add(r11Coord)
                 }
             }
         }
@@ -191,12 +202,12 @@ object RulesEngine {
                 return@filter false
             }
 
-            // Instant Threat Rule: A dropped piece cannot immediately deliver Check on the turn it is placed.
+            // Instant Threat Rule: A drop is illegal if the enemy Sovereign would be in check after placement for any reason
             if (enemySovereignCoord != null) {
                 val testPiece = Piece.create(mercenaryType, faction)
                 val testBoard = state.board + (dropCoord to testPiece)
                 val tempState = state.copy(board = testBoard)
-                if (canPieceDirectlyAttack(tempState, dropCoord, testPiece, enemySovereignCoord)) {
+                if (isSquareAttacked(tempState, enemySovereignCoord, faction)) {
                     return@filter false
                 }
             }
@@ -490,7 +501,7 @@ object RulesEngine {
                     // Option 1: Stay at capture square
                     moves.add(Move.CaptureMove(from, to, piece, destPiece))
 
-                    // Option 2: Bloodlust bonus step to empty neighbor (suppressed if landing adjacent to a surviving Inquisitor)
+                    // Option 2: Bloodlust bonus step (to empty neighbor or chain-kill enemy neighbor, suppressed if landing adjacent to a surviving Inquisitor)
                     if (!isAdjacentToAnyInquisitor(state, to, excludingCoord = to)) {
                         for (bdf in -1..1) {
                             for (bdr in -1..1) {
@@ -499,8 +510,12 @@ object RulesEngine {
                                 val bnr = to.rank + bdr
                                 if (bnf in 0..10 && bnr in 0..10) {
                                     val bonusCoord = Coordinate(bnf, bnr)
-                                    if (bonusCoord == from || !state.board.containsKey(bonusCoord)) {
-                                        moves.add(Move.ZealotBloodlust(from, to, bonusCoord, piece, destPiece))
+                                    val bonusPiece = state.board[bonusCoord]
+                                    if (bonusCoord == from || bonusPiece == null) {
+                                        moves.add(Move.ZealotBloodlust(from, to, bonusCoord, piece, destPiece, bonusVictim = null))
+                                    } else if (bonusPiece.faction != piece.faction && canCaptureTarget(state, to, piece, bonusCoord, bonusPiece)) {
+                                        // Chain kill!
+                                        moves.add(Move.ZealotBloodlust(from, to, bonusCoord, piece, destPiece, bonusVictim = bonusPiece))
                                     }
                                 }
                             }
@@ -617,36 +632,27 @@ object RulesEngine {
         if (isAdjacentToAnyInquisitor(state, from)) return
 
         val illusionistInOwnCitadel = from.isCitadel(piece.faction)
+        val illusionistOnOrBeyondFrontier = if (piece.faction == Faction.WHITE) from.rank >= 5 else from.rank <= 5
 
-        for (df in -2..2) {
-            for (dr in -2..2) {
-                if (df == 0 && dr == 0) continue
-                val nf = from.file + df
-                val nr = from.rank + dr
-                if (nf in 0..10 && nr in 0..10) {
-                    val targetCoord = Coordinate(nf, nr)
-                    val targetPiece = state.board[targetCoord]
+        for ((targetCoord, targetPiece) in state.board) {
+            if (targetCoord == from) continue
+            if (targetPiece.faction != piece.faction) continue
 
-                    if (targetPiece != null && targetPiece.faction == piece.faction) {
-                        val targetActiveType = targetPiece.activeType
-                        // Cannot swap with Sentinel, Chariot, Inquisitor, or base-form Mimic/Almighty
-                        if (targetActiveType == PieceType.SENTINEL ||
-                            targetActiveType == PieceType.CHARIOT ||
-                            targetActiveType == PieceType.INQUISITOR ||
-                            targetActiveType == PieceType.ALMIGHTY
-                        ) continue
+            val targetActiveType = targetPiece.activeType
+            // Cannot swap with Inquisitor or base-form Mimic/Almighty
+            if (targetActiveType == PieceType.INQUISITOR || targetActiveType == PieceType.ALMIGHTY) continue
 
-                        // Sovereign can swap with Illusionist ONLY if the Illusionist is inside its own Citadel
-                        if (targetActiveType == PieceType.SOVEREIGN && !illusionistInOwnCitadel) continue
+            // Sentinels cannot transpose if the Illusionist is beyond or on the frontier
+            if (targetActiveType == PieceType.SENTINEL && illusionistOnOrBeyondFrontier) continue
 
-                        // Cannot swap with piece inside enemy Citadel or adjacent to any Inquisitor
-                        if (targetCoord.isCitadel(piece.faction.opponent)) continue
-                        if (isAdjacentToAnyInquisitor(state, targetCoord)) continue
+            // Sovereign can swap with Illusionist ONLY if the Illusionist is inside its own Citadel
+            if (targetActiveType == PieceType.SOVEREIGN && !illusionistInOwnCitadel) continue
 
-                        moves.add(Move.IllusionistSwap(from, targetCoord, piece, targetPiece))
-                    }
-                }
-            }
+            // Cannot swap with piece inside enemy Citadel or adjacent to any Inquisitor
+            if (targetCoord.isCitadel(piece.faction.opponent)) continue
+            if (isAdjacentToAnyInquisitor(state, targetCoord)) continue
+
+            moves.add(Move.IllusionistSwap(from, targetCoord, piece, targetPiece))
         }
     }
 
@@ -698,14 +704,21 @@ object RulesEngine {
                 if (destPiece == null) {
                     moves.add(Move.StandardMove(from, to, piece))
                 } else if (destPiece.faction != piece.faction) {
+                    // Golem cannot push or crush the enemy Sovereign
+                    if (destPiece.activeType == PieceType.SOVEREIGN) continue
+
                     val pushF = to.file + df
                     val pushR = to.rank + dr
 
+                    // Golem cannot push a Sentinel onto or past the Frontier (Row 6 -> rank index 5)
+                    if (destPiece.activeType == PieceType.SENTINEL) {
+                        val pushesPastFrontier = if (destPiece.faction == Faction.WHITE) pushR >= 5 else pushR <= 5
+                        if (pushesPastFrontier) continue
+                    }
+
                     val isOffBoard = pushF !in 0..10 || pushR !in 0..10
                     val pushCoord = if (!isOffBoard) Coordinate(pushF, pushR) else null
-                    val pushesSovereignOutOfCitadel = destPiece.activeType == PieceType.SOVEREIGN &&
-                        (pushCoord == null || !pushCoord.isCitadel(destPiece.faction))
-                    val isBlocked = isOffBoard || state.board.containsKey(pushCoord) || pushesSovereignOutOfCitadel
+                    val isBlocked = isOffBoard || state.board.containsKey(pushCoord)
 
                     if (isBlocked) {
                         if (canCaptureTarget(state, from, piece, to, destPiece)) {
@@ -754,22 +767,22 @@ object RulesEngine {
     }
 
     private fun generateNecromancerMoves(state: GameState, from: Coordinate, piece: Piece, moves: MutableList<Move>) {
-        // Moves and captures 3 squares diagonally (clear path required)
+        // Moves and captures up to 3 squares diagonally (clear path required)
         val diagDirs = listOf(Pair(1, 1), Pair(1, -1), Pair(-1, 1), Pair(-1, -1))
         for ((df, dr) in diagDirs) {
-            val nf = from.file + df * 3
-            val nr = from.rank + dr * 3
-            if (nf in 0..10 && nr in 0..10) {
-                val step1 = Coordinate(from.file + df, from.rank + dr)
-                val step2 = Coordinate(from.file + df * 2, from.rank + dr * 2)
-                if (!state.board.containsKey(step1) && !state.board.containsKey(step2)) {
-                    val to = Coordinate(nf, nr)
-                    val destPiece = state.board[to]
-                    if (destPiece == null) {
-                        moves.add(Move.StandardMove(from, to, piece))
-                    } else if (destPiece.faction != piece.faction && canCaptureTarget(state, from, piece, to, destPiece)) {
+            for (dist in 1..3) {
+                val nf = from.file + df * dist
+                val nr = from.rank + dr * dist
+                if (nf !in 0..10 || nr !in 0..10) break
+                val to = Coordinate(nf, nr)
+                val destPiece = state.board[to]
+                if (destPiece == null) {
+                    moves.add(Move.StandardMove(from, to, piece))
+                } else {
+                    if (destPiece.faction != piece.faction && canCaptureTarget(state, from, piece, to, destPiece)) {
                         moves.add(Move.CaptureMove(from, to, piece, destPiece))
                     }
+                    break
                 }
             }
         }
@@ -935,6 +948,14 @@ object RulesEngine {
         targetCoord: Coordinate,
         targetPiece: Piece
     ): Boolean {
+        // Illusionist smoke bomb: cannot be captured until after opponent's next turn
+        if (targetPiece.activeType == PieceType.ILLUSIONIST &&
+            targetCoord == state.illusionistSmokeCoord &&
+            state.illusionistSmokeTurnsRemaining > 0
+        ) {
+            return false
+        }
+
         if (targetPiece.activeType == PieceType.HOPLITE &&
             !state.condemnedPieceIds.contains(targetPiece.id) &&
             !isAdjacentToAnyInquisitor(state, targetCoord)
@@ -1100,12 +1121,15 @@ object RulesEngine {
             }
             PieceType.DERVISH -> return false
             PieceType.NECROMANCER -> {
-                if (absDf != 3 || absDr != 3) return false
-                val stepF = df / 3
-                val stepR = dr / 3
-                val mid1 = Coordinate(from.file + stepF, from.rank + stepR)
-                val mid2 = Coordinate(from.file + stepF * 2, from.rank + stepR * 2)
-                return !state.board.containsKey(mid1) && !state.board.containsKey(mid2)
+                if (absDf != absDr || absDf !in 1..3) return false
+                val stepF = df / absDf
+                val stepR = dr / absDr
+                for (s in 1 until absDf) {
+                    if (state.board.containsKey(Coordinate(from.file + stepF * s, from.rank + stepR * s))) {
+                        return false
+                    }
+                }
+                return true
             }
             PieceType.DRAGOON -> {
                 if (absDf != 0 && absDr != 0) return false
@@ -1188,7 +1212,11 @@ object RulesEngine {
             }
             is Move.ZealotBloodlust -> {
                 eventType = GameLogEventType.SPECIAL_ABILITY
-                "Zealot Bloodlust frenzy slaying ${move.capturedPiece.type.displayName} at ${move.captureCoord.notation}"
+                if (move.bonusVictim != null) {
+                    "Zealot Bloodlust Chain Kill slaying ${move.capturedPiece.type.displayName} at ${move.captureCoord.notation} and ${move.bonusVictim.type.displayName} at ${move.bonusCoord.notation}!"
+                } else {
+                    "Zealot Bloodlust frenzy slaying ${move.capturedPiece.type.displayName} at ${move.captureCoord.notation} (stepped to ${move.bonusCoord.notation})"
+                }
             }
             is Move.IllusionistSwap -> {
                 eventType = GameLogEventType.SPECIAL_ABILITY
@@ -1398,6 +1426,10 @@ object RulesEngine {
                 newBoard.remove(move.from)
                 removeCapturedTimers(move.capturedPiece)
                 newBoard.remove(move.captureCoord)
+                if (move.bonusVictim != null) {
+                    removeCapturedTimers(move.bonusVictim)
+                    newBoard.remove(move.bonusCoord)
+                }
                 newBoard[move.bonusCoord] = move.zealotPiece
                 movedCoordForInqCheck = move.bonusCoord
                 movedPieceForInqCheck = move.zealotPiece
@@ -1476,6 +1508,19 @@ object RulesEngine {
             }
         }
 
+        val nextSmokeCoord: Coordinate?
+        val nextSmokeTurns: Int
+        if (move is Move.IllusionistSwap) {
+            nextSmokeCoord = move.targetCoord
+            nextSmokeTurns = 2
+        } else if (state.illusionistSmokeTurnsRemaining > 1) {
+            nextSmokeCoord = state.illusionistSmokeCoord
+            nextSmokeTurns = state.illusionistSmokeTurnsRemaining - 1
+        } else {
+            nextSmokeCoord = null
+            nextSmokeTurns = 0
+        }
+
         val turnCompleted = nextPendingBonusCoord == null
         val nextFaction = if (turnCompleted) state.activeFaction.opponent else state.activeFaction
         return state.copy(
@@ -1487,6 +1532,8 @@ object RulesEngine {
             condemnedTimers = newCondemnedTimers,
             inquisitorCooldownTimers = newCooldownTimers,
             pendingBonusMoveCoord = nextPendingBonusCoord,
+            illusionistSmokeCoord = nextSmokeCoord,
+            illusionistSmokeTurnsRemaining = nextSmokeTurns,
             fullMoveCount = if (turnCompleted && state.activeFaction == Faction.BLACK) state.fullMoveCount + 1 else state.fullMoveCount
         )
     }
@@ -1609,6 +1656,10 @@ object RulesEngine {
                 newBoard.remove(move.from)
                 recordCapture(move.capturedPiece)
                 newBoard.remove(move.captureCoord)
+                if (move.bonusVictim != null) {
+                    recordCapture(move.bonusVictim)
+                    newBoard.remove(move.bonusCoord)
+                }
                 newBoard[move.bonusCoord] = move.zealotPiece
                 landChecks.add(move.bonusCoord to move.zealotPiece)
             }
@@ -1710,6 +1761,19 @@ object RulesEngine {
             }
         }
 
+        val nextSmokeCoord: Coordinate?
+        val nextSmokeTurns: Int
+        if (move is Move.IllusionistSwap) {
+            nextSmokeCoord = move.targetCoord
+            nextSmokeTurns = 2
+        } else if (state.illusionistSmokeTurnsRemaining > 1) {
+            nextSmokeCoord = state.illusionistSmokeCoord
+            nextSmokeTurns = state.illusionistSmokeTurnsRemaining - 1
+        } else {
+            nextSmokeCoord = null
+            nextSmokeTurns = 0
+        }
+
         val turnCompleted = nextPendingBonusCoord == null
         val nextFaction = if (turnCompleted) state.activeFaction.opponent else state.activeFaction
         val nextFullMove = if (turnCompleted && state.activeFaction == Faction.BLACK) state.fullMoveCount + 1 else state.fullMoveCount
@@ -1747,6 +1811,8 @@ object RulesEngine {
             inquisitorCooldownTimers = newCooldownTimers,
             condemnedInquisitorCoords = newCondemnedInqCoords,
             pendingBonusMoveCoord = nextPendingBonusCoord,
+            illusionistSmokeCoord = nextSmokeCoord,
+            illusionistSmokeTurnsRemaining = nextSmokeTurns,
             moveHistory = state.moveHistory + move,
             halfMoveClock = nextHalfMove,
             lowMomentumHalfMoveClock = nextLowMomentum,
@@ -1811,46 +1877,76 @@ object RulesEngine {
             )
         }
 
+        // Regicide Rule: If an Inquisitor moves adjacent to the enemy Sovereign inside the Citadel,
+        // the enemy Sovereign immediately loses unless it can capture the Inquisitor (unprotected and inside Citadel)
+        val threateningInquisitor = state.board.entries.find { (c, p) ->
+            p.faction == state.activeFaction.opponent &&
+            p.activeType == PieceType.INQUISITOR &&
+            c.chebyshevDistanceTo(activeSovereign) <= 1 &&
+            activeSovereign.isCitadel(state.activeFaction)
+        }
+        if (threateningInquisitor != null) {
+            val inqCoord = threateningInquisitor.key
+            val inqInsideCitadel = inqCoord.isCitadel(state.activeFaction)
+            val inqProtected = isSquareAttacked(state, inqCoord, state.activeFaction.opponent)
+            if (!inqInsideCitadel || inqProtected) {
+                return state.copy(
+                    status = GameStatus.CHECKMATE,
+                    winner = state.activeFaction.opponent,
+                    statusMessage = "Regicide! Inquisitor condemned ${state.activeFaction.displayName}'s Sovereign inside the Citadel!"
+                )
+            }
+        }
+
         val isInCheck = isSquareAttacked(state, activeSovereign, state.activeFaction.opponent)
         val legalMoves = generateLegalMoves(state)
 
         if (legalMoves.isEmpty()) {
             return if (isInCheck) {
+                // Falconer checkmate restriction: A Falconer cannot deliver the final mating check on its own
+                val checkingPieces = state.board.filter { (c, p) ->
+                    p.faction == state.activeFaction.opponent && canPieceDirectlyAttack(state, c, p, activeSovereign)
+                }
+                val onlyFalconersChecking = checkingPieces.isNotEmpty() && checkingPieces.values.all { it.activeType == PieceType.FALCONER }
+                if (onlyFalconersChecking) {
+                    val escapeSquares = mutableListOf<Coordinate>()
+                    for (df in -1..1) {
+                        for (dr in -1..1) {
+                            if (df == 0 && dr == 0) continue
+                            val nf = activeSovereign.file + df
+                            val nr = activeSovereign.rank + dr
+                            if (nf in 0..10 && nr in 0..10) {
+                                val to = Coordinate(nf, nr)
+                                if (to.isCitadel(state.activeFaction) && !state.board.containsKey(to)) {
+                                    val nonFalconerAttacking = state.board.any { (ac, ap) ->
+                                        ap.faction == state.activeFaction.opponent &&
+                                        ap.activeType != PieceType.FALCONER &&
+                                        canPieceDirectlyAttack(state, ac, ap, to)
+                                    }
+                                    if (!nonFalconerAttacking) escapeSquares.add(to)
+                                }
+                            }
+                        }
+                    }
+                    if (escapeSquares.isNotEmpty()) {
+                        return state.copy(
+                            status = GameStatus.CHECK,
+                            statusMessage = "Falconer check! (Falconer cannot deliver final checkmate on its own)."
+                        )
+                    }
+                }
                 state.copy(
                     status = GameStatus.CHECKMATE,
                     winner = state.activeFaction.opponent,
                     statusMessage = "Checkmate! ${state.activeFaction.opponent.displayName} defeats ${state.activeFaction.displayName}."
                 )
             } else {
-                val opponentLegal = generateLegalMovesForFaction(state, state.activeFaction.opponent)
-                if (opponentLegal.isEmpty()) {
-                    // Mutual immobilization / Unwinnable position -> trigger 1-time reset if available
-                    if (state.insufficientMaterialBountiesGiven < 1) {
-                        val resetState = state.copy(
-                            whiteSeals = 5,
-                            blackSeals = 5,
-                            barracksPool = state.barracksPool.mapValues { 4 },
-                            insufficientMaterialBountiesGiven = state.insufficientMaterialBountiesGiven + 1
-                        )
-                        if (generateLegalMoves(resetState).isNotEmpty()) {
-                            return resetState.copy(
-                                status = GameStatus.IN_PROGRESS,
-                                statusMessage = "⚔️ Unwinnable Game Reset! Both armies immobilized: Draft Seals reset to 5 and Barracks refilled."
-                            )
-                        }
-                    }
-                    state.copy(
-                        status = GameStatus.STALEMATE,
-                        winner = null,
-                        statusMessage = "Mutual Immobilization! Both armies have no legal moves. Draw."
-                    )
-                } else {
-                    state.copy(
-                        status = GameStatus.IMMOBILIZATION_VICTORY,
-                        winner = state.activeFaction.opponent,
-                        statusMessage = "${state.activeFaction.displayName} is immobilized with no legal actions. ${state.activeFaction.opponent.displayName} claims victory!"
-                    )
-                }
+                // Stalemate (Draw condition): Not in check and has no legal moves
+                state.copy(
+                    status = GameStatus.STALEMATE,
+                    winner = null,
+                    statusMessage = "Draw by Stalemate: ${state.activeFaction.displayName} has no legal moves and is not in check."
+                )
             }
         }
 

@@ -26,6 +26,8 @@ data class GameState(
     val inquisitorCooldownTimers: Map<String, Int> = emptyMap(),
     val condemnedInquisitorCoords: Set<Coordinate> = emptySet(),
     val pendingBonusMoveCoord: Coordinate? = null,
+    val illusionistSmokeCoord: Coordinate? = null,
+    val illusionistSmokeTurnsRemaining: Int = 0,
     val isTournamentMimicMode: Boolean = true,
     val moveHistory: List<Move> = emptyList(),
     val halfMoveClock: Int = 0,
@@ -57,9 +59,11 @@ data class GameState(
     fun toPositionKey(): String {
         val boardKey = board.entries
             .sortedBy { it.key.rank * 11 + it.key.file }
-            .joinToString(",") { "${it.key.notation}:${it.value.faction.name[0]}${it.value.activeType.code}${if (it.value.isTransformed) "T" else ""}" }
-        val poolKey = barracksPool.entries.sortedBy { it.key.code }.joinToString("") { "${it.value}${it.key.code}" }
-        return "$boardKey|${activeFaction.name[0]}|$whiteSeals|$blackSeals|$poolKey|${pendingBonusMoveCoord?.notation ?: "-"}"
+            .joinToString(",") {
+                val isHeld = condemnedPieceIds.contains(it.value.id)
+                "${it.key.notation}:${it.value.faction.name[0]}${it.value.activeType.code}${if (it.value.isTransformed) "T" else ""}${if (isHeld) "H" else ""}"
+            }
+        return "$boardKey|${activeFaction.name[0]}|${pendingBonusMoveCoord?.notation ?: "-"}"
     }
 
     /**

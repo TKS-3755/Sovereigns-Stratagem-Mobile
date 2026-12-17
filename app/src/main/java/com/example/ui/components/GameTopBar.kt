@@ -96,7 +96,7 @@ fun GameTopBar(
                         }
                     }
                     Text(
-                        text = "v5.2 • 11x11 BATTLEFIELD",
+                        text = "11x11 BATTLEFIELD",
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,

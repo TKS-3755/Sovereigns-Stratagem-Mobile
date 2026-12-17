@@ -102,6 +102,7 @@ sealed class Move {
         val bonusCoord: Coordinate,
         val zealotPiece: Piece,
         val capturedPiece: Piece,
+        val bonusVictim: Piece? = null,
         override val isCheck: Boolean = false,
         override val isCheckmate: Boolean = false
     ) : Move() {
@@ -110,7 +111,8 @@ sealed class Move {
 
         override fun toSsnString(): String {
             val suffix = if (isCheckmate) "#" else if (isCheck) "+" else ""
-            return "Zx${captureCoord.notation}>>${bonusCoord.notation}$suffix"
+            val bonusAction = if (bonusVictim != null) ">>x${bonusCoord.notation}" else ">>${bonusCoord.notation}"
+            return "Zx${captureCoord.notation}$bonusAction$suffix"
         }
     }
 
