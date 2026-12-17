@@ -113,7 +113,44 @@ data class GameUiState(
     val onlineErrorMessage: String? = null,
     val recordedOnlineMatchIds: Set<String> = emptySet(),
     val onlineMctsRecordedMatchIds: Set<String> = emptySet()
-)
+) {
+    val isLocalPlayersTurn: Boolean
+        get() = when (gameMode) {
+            GameMode.PASS_AND_PLAY -> true
+            GameMode.VS_AI -> gameState.activeFaction == humanFaction && !isAiThinking
+            GameMode.ONLINE -> onlineMatch?.isActive == true && gameState.activeFaction == humanFaction
+        }
+
+    val canDraftNow: Boolean
+        get() = currentScreen == AppScreen.IN_GAME &&
+            (gameState.status == GameStatus.IN_PROGRESS || gameState.status == GameStatus.CHECK) &&
+            isLocalPlayersTurn &&
+            gameState.pendingBonusMoveCoord == null &&
+            gameState.getSeals(gameState.activeFaction) > 0
+
+    val draftBlockedReason: String?
+        get() {
+            if (currentScreen != AppScreen.IN_GAME) return null
+            if (gameState.isGameOver) return "Match Finished — Browse Only"
+            if (gameMode == GameMode.ONLINE && onlineMatch?.isWaiting == true) {
+                return "Waiting for Opponent — Browse Only"
+            }
+            if (!isLocalPlayersTurn) {
+                return if (gameMode == GameMode.VS_AI) {
+                    "AI Thinking — Browse Only"
+                } else {
+                    "Opponent's Turn — Browse Only"
+                }
+            }
+            if (gameState.pendingBonusMoveCoord != null) {
+                return "Resolve Mystic Bonus Move First"
+            }
+            if (gameState.getSeals(gameState.activeFaction) <= 0) {
+                return "No Draft Seals Remaining (0/5)"
+            }
+            return null
+        }
+}
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -847,6 +884,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(selectedDetailMercenary = pieceType)
     }
 
+    fun draftFromInspector(type: PieceType) {
+        val ui = _uiState.value
+        val canDraft = ui.canDraftNow && (ui.gameState.barracksPool[type] ?: 0) > 0
+        _uiState.value = ui.copy(
+            showMercenaryRoster = false,
+            mercenaryRosterInitialType = null,
+            selectedDetailMercenary = null
+        )
+        if (canDraft) {
+            selectDraftType(type)
+        }
+    }
+
     fun setAppTheme(theme: AppTheme) {
         _uiState.value = _uiState.value.copy(appTheme = theme)
     }
@@ -1025,10 +1075,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectDraftType(type: PieceType?) {
-        val currentState = _uiState.value.gameState
+        val ui = _uiState.value
+        val currentState = ui.gameState
         if (currentState.status != GameStatus.IN_PROGRESS && currentState.status != GameStatus.CHECK) return
         if (currentState.pendingBonusMoveCoord != null) return
-        if (isTurnBlockedForLocalPlayer()) return
+        if (isTurnBlockedForLocalPlayer() || !ui.isLocalPlayersTurn) return
 
         if (type == null) {
             _uiState.value = _uiState.value.copy(

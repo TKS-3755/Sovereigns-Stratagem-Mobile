@@ -235,6 +235,7 @@ fun MercenaryRosterDialog(
     currentBarracksPool: Map<PieceType, Int> = emptyMap(),
     activeMercenaries: List<PieceType> = emptyList(),
     isDraftingPhase: Boolean = false,
+    draftBlockedReason: String? = null,
     availableSeals: Int = 5,
     isTournamentMimicMode: Boolean = true,
     initialType: PieceType? = null,
@@ -316,14 +317,14 @@ fun MercenaryRosterDialog(
                             }
                         }
                         Text(
-                            text = if (isDraftingPhase) {
-                                "Drafting Phase: $availableSeals Seals available • Tap 'Draft Unit' to select for drop"
-                            } else {
-                                "Unit stats, tactical abilities & spatial ranges for Sovereign's Stratagem"
+                            text = when {
+                                isDraftingPhase -> "Your Turn ($availableSeals Seals left) • Tap 'Draft' to select & return to board"
+                                draftBlockedReason != null -> draftBlockedReason
+                                else -> "Unit stats, tactical abilities & spatial ranges for Sovereign's Stratagem"
                             },
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = BentoTextSecondary
+                            fontWeight = if (draftBlockedReason != null) FontWeight.Bold else FontWeight.Medium,
+                            color = if (draftBlockedReason != null) BentoPrimaryDark else BentoTextSecondary
                         )
                     }
 
@@ -401,20 +402,27 @@ fun MercenaryRosterDialog(
 
                         Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(chipBg)
-                                .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
                                 .clickable { selectedFilter = filter }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
                                 .testTag("roster_filter_${filter.name}"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = filter.label,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = chipText
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(chipBg)
+                                    .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = filter.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = chipText
+                                )
+                            }
                         }
                     }
                 }
@@ -528,6 +536,8 @@ private fun MercenaryCardItem(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onOpenDetailSheet() }
                 ) {
                     // Unit Icon Badge
@@ -641,26 +651,33 @@ private fun MercenaryCardItem(
                 // Expand/Collapse Details Action
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isExpanded) BentoPrimary else BentoSurface)
-                        .border(1.dp, if (isExpanded) BentoPrimary else BentoBorder, RoundedCornerShape(8.dp))
-                        .clickable { onToggleExpand() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onToggleExpand() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = if (isExpanded) "Hide" else "Details",
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isExpanded) Color.White else BentoPrimary
-                        )
-                        Icon(
-                            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null,
-                            tint = if (isExpanded) Color.White else BentoPrimary,
-                            modifier = Modifier.size(13.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isExpanded) BentoPrimary else BentoSurface)
+                            .border(1.dp, if (isExpanded) BentoPrimary else BentoBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (isExpanded) "Hide" else "Details",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isExpanded) Color.White else BentoPrimary
+                            )
+                            Icon(
+                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = if (isExpanded) Color.White else BentoPrimary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -856,19 +873,19 @@ private fun MercenaryCardItem(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(34.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("button_open_sheet_${type.name}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.OpenInFull,
                             contentDescription = null,
                             tint = BentoPrimary,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "OPEN DEEP-DIVE BOTTOM SHEET",
-                            fontSize = 8.5.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp,
                             color = BentoPrimary
@@ -877,29 +894,29 @@ private fun MercenaryCardItem(
                 }
             }
 
-            // In Drafting Phase: Direct Call-to-Arms Draft Action Button
+            // In Drafting Phase: Direct Call-to-Arms Draft Action Button (48.dp touch target)
             if (isDraftingPhase && canDraftThis) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = onDraft,
                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(36.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("button_draft_roster_${type.name}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.GroupAdd,
                         contentDescription = "Draft",
                         tint = Color.White,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "DRAFT THIS MERCENARY (-1 SEAL)",
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp,
                         color = Color.White

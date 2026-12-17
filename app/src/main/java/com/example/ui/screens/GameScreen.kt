@@ -586,6 +586,7 @@ fun GameScreen(
                 onOpenCodexForType = onOpenCodexForType,
                 onOpenMercenaryRoster = onOpenMercenaryRoster,
                 onOpenMercenaryDetail = onOpenMercenaryDetail,
+                canDraftThisTurn = uiState.canDraftNow,
                 canTransformSelected = canTransformSelected,
                 onOpenAlmightyTransform = onOpenAlmightyTransform
             )

@@ -268,6 +268,7 @@ fun MercenaryDetailBottomSheet(
     currentBarracksPool: Map<PieceType, Int> = emptyMap(),
     activeMercenaries: List<PieceType> = emptyList(),
     isDraftingPhase: Boolean = false,
+    draftBlockedReason: String? = null,
     availableSeals: Int = 5,
     isTournamentMimicMode: Boolean = true,
     onDraftMercenary: (PieceType) -> Unit = {},
@@ -633,19 +634,18 @@ fun MercenaryDetailBottomSheet(
                 }
             }
 
-            // Draft Action Button (Available during drafting phase)
+            // Draft Action Button (Available ONLY during local player's active turn with seals & stock)
             if (isDraftingPhase && canDraftThis) {
                 Button(
                     onClick = {
                         onDraftMercenary(pieceType)
-                        onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary),
                     shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("button_draft_from_bottom_sheet")
                 ) {
                     Icon(
@@ -662,6 +662,43 @@ fun MercenaryDetailBottomSheet(
                         letterSpacing = 0.8.sp,
                         color = Color.White
                     )
+                }
+            } else {
+                val unavailableReason = when {
+                    draftBlockedReason != null -> draftBlockedReason
+                    isDraftingPhase && !isInPool -> "Not in Active Match Barracks"
+                    isDraftingPhase && remainingCount <= 0 -> "All 4 Copies Deployed (0/4 Stock)"
+                    else -> null
+                }
+                if (unavailableReason != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(BentoSurfaceVariant)
+                            .border(1.dp, BentoBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("sheet_draft_unavailable_banner"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = BentoTextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = unavailableReason,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BentoTextSecondary
+                            )
+                        }
+                    }
                 }
             }
         }

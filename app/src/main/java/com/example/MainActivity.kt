@@ -181,12 +181,12 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
             pieceType = detailMercenary,
             currentBarracksPool = uiState.gameState.barracksPool,
             activeMercenaries = uiState.activeMercenaries,
-            isDraftingPhase = uiState.currentScreen == AppScreen.IN_GAME && !uiState.gameState.isGameOver,
+            isDraftingPhase = uiState.canDraftNow,
+            draftBlockedReason = if (uiState.currentScreen == AppScreen.IN_GAME) uiState.draftBlockedReason else null,
             availableSeals = uiState.gameState.getSeals(uiState.gameState.activeFaction),
             isTournamentMimicMode = uiState.isTournamentMimicMode,
             onDraftMercenary = { type ->
-                viewModel.selectDraftType(type)
-                viewModel.openMercenaryDetail(null)
+                viewModel.draftFromInspector(type)
             },
             onDismiss = { viewModel.openMercenaryDetail(null) }
         )
@@ -196,13 +196,13 @@ fun SovereignApp(viewModel: GameViewModel, activity: ComponentActivity) {
         MercenaryRosterDialog(
             currentBarracksPool = uiState.gameState.barracksPool,
             activeMercenaries = uiState.activeMercenaries,
-            isDraftingPhase = uiState.currentScreen == AppScreen.IN_GAME && !uiState.gameState.isGameOver,
+            isDraftingPhase = uiState.canDraftNow,
+            draftBlockedReason = if (uiState.currentScreen == AppScreen.IN_GAME) uiState.draftBlockedReason else null,
             availableSeals = uiState.gameState.getSeals(uiState.gameState.activeFaction),
             isTournamentMimicMode = uiState.isTournamentMimicMode,
             initialType = uiState.mercenaryRosterInitialType,
             onDraftMercenary = { type ->
-                viewModel.selectDraftType(type)
-                viewModel.setMercenaryRosterDialog(false)
+                viewModel.draftFromInspector(type)
             },
             onOpenMercenaryDetail = { type ->
                 viewModel.openMercenaryDetail(type)
